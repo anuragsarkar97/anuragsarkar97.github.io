@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>alpine riscv64</title>
+  <link rel="stylesheet" href="./xterm/xterm.css">
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: #101410; color: #b7c4b2; }
+    body {
+      min-height: 100vh; display: flex; flex-direction: column;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    h1 { margin: 0; padding: 8px 12px 0; font: inherit; font-size: 15px; font-weight: normal; color: #8ea18a; }
+    #status { margin: 0; padding: 4px 12px 8px; font-size: 13px; color: #d7c48a; }
+    #term { flex: 1; min-height: 0; padding: 0 8px 8px; }
+  </style>
+</head>
+<body>
+  <h1>alpine riscv64 · this tab is the machine</h1>
+  <p id="status">loading the emulator, kernel, disk, and saved boot</p>
+  <div id="term"></div>
+  <script src="./xterm/xterm.js"></script>
+  <script src="./xterm/xterm-addon-fit.js"></script>
+  <script type="module">
+import { RV64 } from "./rv64.js";
+
+const status = document.querySelector("#status");
+const screen = document.querySelector("#term");
+const term = new Terminal({
+  cursorBlink: true,
+  convertEol: true,
+  fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+  fontSize: 14,
+  theme: { background: "#101410", foreground: "#b7c4b2", cursor: "#d5e6cf" },
+});
+const fit = new FitAddon.FitAddon();
+term.loadAddon(fit);
+term.open(screen);
+fit.fit();
+new ResizeObserver(() => fit.fit()).observe(screen);
+screen.addEventListener("pointerdown", () => term.focus());
+term.focus();
+
+const banner =
+  "PROXY_CA_READY\r\nALPINE_READY\r\nNetworking is configured. Try: apk update && apk add nano\r\n/bin/sh: can't access tty; job control turned off\r\nrv64:~# ";
+
+let vm = null;
+let resumed = false;
+term.onData((data) => {
+  if (vm) vm.console.send(data);
+});
+
+try {
+  vm = await RV64.create({
+    wasm: { url: "./rv64_wasm.wasm" },
+    memoryMB: 256,
+    execution: { mode: "worker" },
+    boot: {
+      mode: "linux-direct",
+      kernel: { url: "./Image" },
+      disk: { url: "./alpine.ext4" },
+      resume: { url: "./alpine.snap" },
+      cmdline: "console=ttyS0 root=/dev/vda rw quiet loglevel=1 init=/rv64-init",
+    },
+    network: {
+      mode: "fetch",
+      relayURL: "wss://rv64-http-relay.darren-e4d.workers.dev/relay",
+    },
+    events: {
+      downloadProgress: ({ image, loaded, total }) => {
+        const name = image || "image";
+        const amount = total ? `${Math.floor((loaded / total) * 100)}%` : `${(loaded / 1048576).toFixed(1)} MiB`;
+        status.textContent = `downloading ${name}: ${amount}`;
+      },
+      resumed: () => {
+        resumed = true;
+        status.textContent = "click the screen and type. apk uses the browser network.";
+        term.write(banner);
+      },
+      console: (bytes) => {
+        status.textContent = "click the screen and type. apk uses the browser network.";
+        term.write(bytes);
+      },
+      error: (error) => {
+        status.textContent = "boot failed";
+        term.write(`\r\n[host] ${error.message}\r\n`);
+      },
+    },
+  });
+  if (!resumed) status.textContent = "booting";
+  await vm.start();
+  term.focus();
+} catch (error) {
+  status.textContent = "boot failed";
+  term.write(`\r\n[host] ${error.message}\r\n`);
+}
+  </script>
+</body>
+</html>
