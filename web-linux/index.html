@@ -15,6 +15,8 @@
     h1 { margin: 0; padding: 8px 12px 0; font: inherit; font-size: 15px; font-weight: normal; color: #8ea18a; }
     #status { margin: 0; padding: 4px 12px 8px; font-size: 13px; color: #d7c48a; }
     #term { flex: 1; min-height: 0; padding: 0 8px 8px; }
+    #term .xterm { height: 100%; }
+    #term .xterm-viewport { background-color: #101410; }
   </style>
 </head>
 <body>
@@ -24,7 +26,7 @@
   <script src="./xterm/xterm.js"></script>
   <script src="./xterm/xterm-addon-fit.js"></script>
   <script type="module">
-import { RV64 } from "./rv64.js?v=3";
+import { RV64 } from "./rv64.js?v=4";
 
 const status = document.querySelector("#status");
 const screen = document.querySelector("#term");
@@ -39,7 +41,6 @@ const fit = new FitAddon.FitAddon();
 term.loadAddon(fit);
 term.open(screen);
 fit.fit();
-new ResizeObserver(() => fit.fit()).observe(screen);
 screen.addEventListener("pointerdown", () => term.focus());
 term.focus();
 
@@ -48,9 +49,46 @@ const banner =
 
 let vm = null;
 let resumed = false;
+let running = false;
+let appliedRows = 0;
+let appliedCols = 0;
+let holdOutput = false;
+let holdTimer = 0;
+let recent = "";
+const decode = new TextDecoder();
+
+function plain(text) {
+  return text.replace(/\u001b\[[0-?]*[ -/]*[@-~]/g, "").replace(/\r/g, "");
+}
+
+function atPrompt() {
+  return /rv64:~#[ \t]*$/.test(plain(recent));
+}
+
+// /dev/console is not a tty here, so nano falls back to 24x80. ncurses uses
+// LINES and COLUMNS when the kernel cannot report a window size.
+function syncSize() {
+  fit.fit();
+  if (!vm || !running) return;
+  const rows = term.rows;
+  const cols = term.cols;
+  if (rows < 8 || cols < 20) return;
+  if (rows === appliedRows && cols === appliedCols) return;
+  if (appliedRows && !atPrompt() && recent.trim()) return;
+  appliedRows = rows;
+  appliedCols = cols;
+  holdOutput = true;
+  clearTimeout(holdTimer);
+  holdTimer = setTimeout(() => { holdOutput = false; }, 1500);
+  recent = "";
+  vm.console.send(`export LINES=${rows} COLUMNS=${cols}\n`);
+}
+
 term.onData((data) => {
   if (vm) vm.console.send(data);
 });
+new ResizeObserver(() => syncSize()).observe(screen);
+document.fonts?.ready.then(() => syncSize());
 
 try {
   vm = await RV64.create({
@@ -81,6 +119,15 @@ try {
       },
       console: (bytes) => {
         status.textContent = "click the screen and type. apk uses the browser network.";
+        recent += decode.decode(bytes, { stream: true });
+        if (recent.length > 4000) recent = recent.slice(-4000);
+        if (holdOutput) {
+          if (atPrompt()) {
+            holdOutput = false;
+            clearTimeout(holdTimer);
+          }
+          return;
+        }
         term.write(bytes);
       },
       error: (error) => {
@@ -91,6 +138,8 @@ try {
   });
   if (!resumed) status.textContent = "booting";
   await vm.start();
+  running = true;
+  syncSize();
   term.focus();
 } catch (error) {
   status.textContent = "boot failed";
