@@ -50,6 +50,8 @@ export class RV64Debug {
     this.p9MaxWrite = 0;
     /** Origins known to require the relay, avoiding a failed fetch every time. */
     this.httpRelayOrigins = new Set();
+    /** Origins whose official CDN fetch was blocked, so later GETs skip straight to the CORS mirror. */
+    this.corsMirrorOrigins = new Set();
   }
 
   /** Instantiate from wasm bytes (ArrayBuffer/TypedArray/Response). */
@@ -1332,6 +1334,23 @@ const FORBIDDEN_HEADERS = new Set([
   "user-agent",
 ]);
 
+// dl-cdn.alpinelinux.org does not send Access-Control-Allow-Origin, so a page
+// cannot read it. apk.arm64js.com serves the same /alpine tree (its root is
+// that directory) and does send the header. Bytes match the official index.
+const ALPINE_CORS_MIRROR = "https://apk.arm64js.com";
+
+function alpineCorsMirrorURL(url) {
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return null;
+  }
+  if (parsed.hostname !== "dl-cdn.alpinelinux.org") return null;
+  if (!parsed.pathname.startsWith("/alpine/")) return null;
+  return ALPINE_CORS_MIRROR + parsed.pathname.slice("/alpine".length) + parsed.search;
+}
+
 /** Perform one guest request, streaming the response back as it arrives. */
 RV64Debug.prototype.performHttp = async function (id, req, encodedRequest) {
   const origin = requestOrigin(req.url);
@@ -1355,6 +1374,8 @@ RV64Debug.prototype.performHttp = async function (id, req, encodedRequest) {
     return;
   }
 
+  const mirror = alpineCorsMirrorURL(req.url);
+  const safeRetry = HTTP_RELAY_SAFE_FALLBACK.has(req.method.toUpperCase());
   let headSent = false;
   try {
     const headers = {};
@@ -1363,9 +1384,32 @@ RV64Debug.prototype.performHttp = async function (id, req, encodedRequest) {
     }
     const init = { method: req.method, headers, redirect: "follow" };
     if (req.body.length) init.body = req.body;
-    const resp = await fetch(req.url, init);
+    const load = (url) => fetch(url, init);
 
-    this.onNetworkTraffic?.({ type: "response", status: resp.status, url: req.url });
+    let resp;
+    let fetchedURL = req.url;
+    if (mirror && safeRetry && this.corsMirrorOrigins.has(origin)) {
+      resp = await load(mirror);
+      fetchedURL = mirror;
+    } else {
+      try {
+        resp = await load(req.url);
+      } catch (directError) {
+        if (!(mirror && safeRetry)) throw directError;
+        try {
+          resp = await load(mirror);
+          fetchedURL = mirror;
+          if (origin) this.corsMirrorOrigins.add(origin);
+        } catch (mirrorError) {
+          throw new Error(
+            `fetch failed (${String(directError?.message ?? directError)}); ` +
+              `alpine mirror failed (${String(mirrorError?.message ?? mirrorError)})`,
+          );
+        }
+      }
+    }
+
+    this.onNetworkTraffic?.({ type: "response", status: resp.status, url: fetchedURL });
     this.stageFor(encodeHead(resp.status, [...resp.headers]));
     this.ex.sys_http_head(BigInt(id));
     headSent = true;
@@ -1386,7 +1430,7 @@ RV64Debug.prototype.performHttp = async function (id, req, encodedRequest) {
       }
     }
     this.ex.sys_http_end(BigInt(id));
-    this.onNetworkTraffic?.({ type: "end", url: req.url });
+    this.onNetworkTraffic?.({ type: "end", url: fetchedURL });
   } catch (e) {
     // A CORS rejection occurs before fetch exposes a response head. GET and
     // HEAD are safe to retry; retrying POST could duplicate a request that the
@@ -1395,7 +1439,7 @@ RV64Debug.prototype.performHttp = async function (id, req, encodedRequest) {
       !headSent &&
       encodedRequest &&
       this.httpRelay &&
-      HTTP_RELAY_SAFE_FALLBACK.has(req.method.toUpperCase())
+      safeRetry
     ) {
       try {
         if (origin) this.httpRelayOrigins.add(origin);
