@@ -118,3 +118,13 @@ main{margin:44px 0}
 #options{margin-top:5px}
 #lyrics{margin-top:0}
 #options[open]{padding-bottom:14px}
+
+.vocabulary{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.vocabulary label,#personal label{font-size:15px;font-weight:550}
+.vocabulary select,#names{min-height:44px;font:inherit;border:1px solid var(--muted);border-radius:8px;color:var(--ink);background:#fff;padding:8px 12px;max-width:100%}
+#names{width:100%;display:block;resize:vertical;margin:7px 0}
+#personal{margin-top:14px}
+#personal .row{flex-wrap:wrap;gap:0}
+#forget{border:none;background:transparent;color:var(--accent);padding:0 4px}
+#forget:disabled{color:var(--muted)}
+#options small{line-height:1.5}

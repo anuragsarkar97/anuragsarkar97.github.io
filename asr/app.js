@@ -2,6 +2,53 @@ import {follower} from './follow.js';
 let follow;
 import { setSource } from './translate.js';
 const $ = id => document.getElementById(id);
+import {scores, terms} from './vocabulary.js';
+const profile=$('profile'), names=$('names');
+const examples={
+  engineering:'44 terms including Kubernetes, PostgreSQL, GitHub and AWS.',
+  workplace:'44 terms including Jira, Confluence, Salesforce and SRE.',
+  custom:'Give the recognizer hints for your own names and acronyms.'
+};
+const defaultHelp=$('examples').textContent;
+function vocabulary(){
+  const key=profile.value;
+  if(!key)return {list:[],score:0};
+  const base=terms[key]||[];
+  const seen=new Set();
+  const list=[];
+  let invalid=0;
+  for(const row of names.value.split(/\r?\n/)){
+    const term=row.trim().replace(/\s+/g,' ');
+    if(!term||seen.has(term.toLowerCase()))continue;
+    if(!/^[A-Za-z0-9][A-Za-z0-9 '.+#&\/-]{0,59}$/.test(term)){invalid++;continue;}
+    if(list.length>=20){invalid++;continue;}
+    seen.add(term.toLowerCase());list.push(term);
+  }
+  $('count').textContent=list.length+' of 20 names'+(invalid?' · '+invalid+' skipped. Use short English names.':'');
+  $('forget').disabled=names.value.length===0;
+  for(const term of base)if(!seen.has(term.toLowerCase()))list.push(term);
+  return {list,score:scores[key]};
+}
+let priorMusic;
+function changeProfile(){
+  const key=profile.value;
+  if(key && priorMusic===undefined){
+    priorMusic=$('music').checked;
+    $('music').checked=false;
+  }else if(!key&&priorMusic!==undefined){
+    $('music').checked=priorMusic;priorMusic=undefined;
+  }
+  $('personal').hidden=!key;
+  $('selected').textContent=key?' · '+profile.selectedOptions[0].textContent:'';
+  $('examples').textContent=key?examples[key]+' Selecting a vocabulary turns off vocal isolation for speech.':defaultHelp;
+  vocabulary();
+}
+profile.onchange=changeProfile;
+names.oninput=vocabulary;
+$('forget').onclick=()=>{names.value='';vocabulary();names.focus();};
+window.addEventListener('pageshow',event=>{
+  if(!event.persisted){profile.value='';names.value='';changeProfile();}
+});
 const audio = document.querySelector('audio');
 const bar = document.querySelector('progress');
 const sampleRow = document.querySelector('.sampleRow');
@@ -249,7 +296,7 @@ async function transcribe(blob, name, keep = false) {
         for(let i=0;i<pcm.length;i++)pcm[i]+=channel[i]/decoded.numberOfChannels;
       }
     }
-    worker.postMessage({type:'file',pcm,right,music,mode:mode()},right?[pcm.buffer,right.buffer]:[pcm.buffer]);
+    worker.postMessage({type:'file',vocabulary:vocabulary(),pcm,right,music,mode:mode()},right?[pcm.buffer,right.buffer]:[pcm.buffer]);
   } catch (e) {
     if (id === generation) reset(e.name === 'EncodingError' ? 'Could not decode this file. Try a WAV or MP3 recording.' : e.message);
   }
@@ -321,7 +368,7 @@ async function listen(tab) {
     };
     const input = new MediaStream(stream.getAudioTracks());
     ready = false;
-    worker.postMessage({type:'start',mode:mode(),music:$('music').checked,phrases:$('phrases').checked});
+    worker.postMessage({type:'start',vocabulary:vocabulary(),mode:mode(),music:$('music').checked,phrases:$('phrases').checked});
     const parts = [];
     const mic = recorder = new MediaRecorder(input);
     mic.ondataavailable = e => parts.push(e.data);

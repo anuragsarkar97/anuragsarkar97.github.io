@@ -11,7 +11,7 @@ const cacheName = 'english64-assets-v1';
 const binaries = {
   'rap.delta':'0b0821e3efac9da562fda56e47be3ce95675a3a2287530bc1cc16aff56b8c507',
   'separator.bin':'f20a8d3d3f66e472e3a54430204b4b3d229b77cf721a073b79cb20dcc3403022',
-  'english64.wasm': '56f39fb949305f96d70a8a99b06f221cf9062fb23caeeadc46b60d988b544e98',
+  'english64.wasm': 'fa9f217b7816b25e35c394d26629a4d40bf6eb7bf2e4438ebb834a5c42e2fdf5',
   'suppress.f32': '4e89b6eca00853f899032810088a362232694e73e41d4801467e32bb5707029f'
 };
 
@@ -83,6 +83,9 @@ function prepare(pcm, setting) {
 self.onmessage = async ({data}) => {
   try {
     if (data.type === 'init') return await initialize(data.rap);
+    if (data.type === 'start' || data.type === 'file') {
+      run.vocabulary(data.vocabulary?.list || [], data.vocabulary?.score || 0);
+    }
     if (data.type === 'start') {
       mode = data.mode;
       previous = '';

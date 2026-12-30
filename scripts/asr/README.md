@@ -1,6 +1,10 @@
 # English64-MR in V8
 
-[Open live captions](https://anuragsarkar97.github.io/asr/) in desktop Chrome. The English speech model, WASM and optional noise filter download automatically on page load (about 46 MB). **Start listening** requests the microphone. **Tab audio** opens the browser share picker. Choose a tab and include audio. The app only records its audio track. Captions are provisional until Stop, when the file decoder checks the entire recording. Choose audio and drag-and-drop still work.
+[Open live captions](https://anuragsarkar97.github.io/asr/) in desktop Chrome. The English speech model, WASM and optional noise filter download automatically on page load (about 49 MB). **Start listening** requests the microphone. **Tab audio** opens the browser share picker. Choose a tab and include audio. The app only records its audio track. Captions are provisional until Stop, when the file decoder checks the entire recording. Choose audio and drag-and-drop still work.
+
+Open **Caption settings → Vocabulary** to choose **Engineering**, **Workplace** or **My terms only**. The two presets each include 44 terms. You can also add up to 20 short names, one per line. These hints stay in the current tab. Use **Clear names** or reload the page to remove them. Selecting a vocabulary turns off vocal isolation for speech. Choosing **Off** restores the earlier isolation setting.
+
+The WASM decoder uses these phrases during beam search for live revisions and file transcription. The boost values in [vocabulary.js](../../asr/vocabulary.js) were calibrated on synthetic speech. Vocabulary hints are off by default.
 
 Pick a language for [on-device translation](https://developer.chrome.com/docs/ai/translator-api). Chrome manages these optional downloads. Translation support depends on the browser and language pair. It accepts English speech as input. Each new partial can change both captions and translation. No audio or transcript is sent to a translation server. The browser holds the recording locally for playback and retry until reset. Long recordings require extra memory.
 
@@ -28,7 +32,7 @@ Import [createRecognizer](../../asr/engine.js) and pass an async function that r
 
 ## Rebuild
 
-The static [asr directory](../../asr) already contains the weights and decoder. The five gzip files are content-addressed and verified against model.json before loading. The compressed assets total about 46 MB including the WASM module. Build from the repository root with a current stable Rust compiler and Python 3. After editing static assets run `python3 scripts/asr/refresh.py` to update the pinned binary hashes and shell cache version. The build script does this automatically. Close all existing ASR tabs before testing a new offline shell.
+The static [asr directory](../../asr) already contains the weights and decoder. The five gzip files are content-addressed and verified against model.json before loading. The compressed assets total about 49 MB including the WASM module. Build from the repository root with a current stable Rust compiler and Python 3. After editing static assets run `python3 scripts/asr/refresh.py` to update the pinned binary hashes and shell cache version. The build script does this automatically. Close all existing ASR tabs before testing a new offline shell.
 
 ```sh
 rustup target add wasm32-unknown-unknown

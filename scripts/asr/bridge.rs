@@ -14,10 +14,30 @@ struct Engine {
     pcm: Vec<f32>,
     text: String,
     stage: usize,
+    terms: Vec<u8>,
+    bonus: f32,
 }
 
 thread_local! {
     static ENGINE: RefCell<Engine> = RefCell::new(Engine::default());
+}
+
+// Keep the optional phrase list local to this worker, across short live sessions.
+#[unsafe(no_mangle)]
+pub extern "C" fn vocabulary(len: usize, bonus: f32) -> *mut u8 {
+    ENGINE.with_borrow_mut(|e| {
+        if len > 8192 || !bonus.is_finite() || !(0.0..=4.0).contains(&bonus) {
+            return std::ptr::null_mut();
+        }
+        e.terms.resize(len, 0);
+        e.bonus = bonus;
+        e.terms.as_mut_ptr()
+    })
+}
+
+fn terms(bytes: &[u8]) -> Vec<&str> {
+    std::str::from_utf8(bytes).unwrap_or("").lines()
+        .map(str::trim).filter(|s| !s.is_empty() && s.len() <= 96).take(64).collect()
 }
 
 const SIZES: [usize; 5] = [36115239, 2204103, 4096, 1332096, 21057164];
@@ -74,7 +94,11 @@ pub extern "C" fn start_audio(quiet: u32) -> *mut f32 {
         if e.decoder.is_none() {
             return std::ptr::null_mut();
         }
-        e.decoder.as_mut().unwrap().quiet = quiet;
+        let decoder = e.decoder.as_mut().unwrap();
+        decoder.quiet = quiet;
+        if !e.terms.is_empty() {
+            decoder.set_context_phrases(&terms(&e.terms), e.bonus);
+        }
         e.pcm.resize(16000, 0.);
         e.text.clear();
         e.pcm.as_mut_ptr()
@@ -143,6 +167,9 @@ pub extern "C" fn start_live(quiet: u32) -> *mut f32 {
             return std::ptr::null_mut();
         };
         session.sensitivity = quiet;
+        if !e.terms.is_empty() {
+            session.set_context_phrases(&terms(&e.terms), e.bonus);
+        }
         e.live = Some(session);
         e.pcm.resize(16000, 0.);
         e.pcm.as_mut_ptr()

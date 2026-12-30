@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Live music captions · English64</title>
+  <title>Live captions · English64</title>
   <link rel="canonical" href="https://anuragsarkar97.github.io/asr/">
   <meta name="description" content="Get live English captions and on-device translations from your microphone, a shared tab or a file with English64-MR.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23006c59'/%3E%3Cpath stroke='white' stroke-width='3' d='M6 12v8m5-13v18m5-14v10m5-16v22m5-15v8'/%3E%3C/svg%3E">
@@ -16,7 +16,7 @@
     <a href="https://github.com/anuragsarkar97/anuragsarkar97.github.io/tree/master/scripts/asr">Base runtime <span aria-hidden="true">↗</span></a>
   </header>
   <main id="transcriber">
-    <h1>Live music captions</h1>
+    <h1>Live English captions</h1>
     <p class="intro">See English lyrics and speech as you listen. Audio stays on this device.</p>
     <div class="settings">
       <div><label for="target">Translate English to</label>
@@ -40,7 +40,23 @@
         <label class="quiet"><input type="checkbox" id="quiet" aria-describedby="help">Whisper mode</label>
         <label id="filterOption" class="quiet" hidden><input type="checkbox" id="reduce" aria-describedby="help">Reduce noise</label>
         <small id="help">For songs, share a tab with stereo audio. For speech, turn vocal isolation off.</small>
-        <details id="options"><summary>Caption settings</summary>
+        <details id="options"><summary>Caption settings<span id="selected"></span></summary>
+          <div class="vocabulary">
+            <label for="profile">Vocabulary</label>
+            <select id="profile" aria-describedby="examples">
+              <option value="">Off</option>
+              <option value="engineering">Engineering</option>
+              <option value="workplace">Workplace</option>
+              <option value="custom">My terms only</option>
+            </select>
+          </div>
+          <small id="examples">Choose a vocabulary to help with names and technical terms.</small>
+          <div id="personal" hidden>
+            <label for="names">Team, project or product names</label>
+            <textarea id="names" rows="3" maxlength="1800" placeholder="Project Atlas&#10;Northstar" autocomplete="off" autocorrect="off" spellcheck="false" aria-describedby="limits count"></textarea>
+            <small id="limits">One short English name per line. These hints stay in this tab until you reload.</small>
+            <div class="row"><small id="count" role="status"></small><button type="button" id="forget">Clear names</button></div>
+          </div>
           <label class="quiet"><input type="checkbox" id="phrases" checked>Short phrases</label>
           <small>Limit live revisions to nine seconds. Words near a break may be missed.</small>
           <label class="quiet"><input type="checkbox" id="encoder" checked disabled>Experimental rap encoder</label>

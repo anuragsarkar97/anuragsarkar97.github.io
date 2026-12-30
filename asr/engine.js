@@ -83,5 +83,11 @@ export async function createRecognizer(read, progress = () => {}, patch = null) 
       return [committed, draft].filter(Boolean).join(' ');
     };
   };
+  transcribe.vocabulary = (terms = [], score = 0) => {
+    const data = new TextEncoder().encode(terms.join('\n'));
+    const ptr = e.vocabulary(data.length, score);
+    if (!ptr) throw Error('Vocabulary is too long.');
+    new Uint8Array(e.memory.buffer, ptr, data.length).set(data);
+  };
   return transcribe;
 }
