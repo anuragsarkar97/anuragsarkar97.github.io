@@ -22,3 +22,13 @@ Example audio adapted to mono PCM WAV from LibriSpeech 1272-128104-0000,
 V. Panayotov, G. Chen, D. Povey and S. Khudanpur, via
 https://huggingface.co/datasets/hf-internal-testing/librispeech_asr_dummy
 https://www.openslr.org/12/ • https://creativecommons.org/licenses/by/4.0/
+
+Experimental noise reduction training and evaluation
+Microsoft MS-SNSD background recordings (see LICENSE-MS-SNSD.txt)
+https://github.com/microsoft/MS-SNSD
+English whisper training samples from wTIMIT and WhispEar
+https://th-nuernberg.github.io/speech-conversion-demo/
+https://whispear-demo.github.io/
+Additional wTIMIT evaluation inputs
+https://audiodemo.github.io/voice-conversion/
+No training or evaluation audio from these demos is bundled.

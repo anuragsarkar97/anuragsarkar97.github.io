@@ -10,7 +10,10 @@ else
   curl -fsSL https://codeload.github.com/dkaraush/tinyasr/tar.gz/c2e03f26442ab2e4b9e14c3919a85eede2f86d84 | tar xz -C "$tmp" --strip-components=1
 fi
 cd "$tmp/src"
+patch -s session.rs < "$here/session.patch"
+patch -s file.rs < "$here/quiet.patch"
 patch -s model.rs < "$here/loop.patch"
 cp "$here/bridge.rs" "$here/rescore.rs" .
 printf '\n#[allow(unsafe_code)] mod bridge;\n' >>lib.rs
 rustc --edition=2024 --crate-type=cdylib --target wasm32-unknown-unknown --cfg 'feature="std"' -C opt-level=3 -C target-feature=+simd128 -C panic=abort -C lto=fat -C strip=symbols -o "$here/../../asr/english64.wasm" lib.rs
+python3 "$here/refresh.py"

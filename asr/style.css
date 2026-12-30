@@ -58,3 +58,48 @@ footer a{font-size:inherit}
  #sample{font-size:13px;gap:4px}
  #result .row{flex-wrap:wrap}
 }
+.quiet{display:inline-flex;align-items:center;min-height:44px;font-weight:550;font-size:15px;gap:8px;cursor:pointer;margin-top:11px}
+.quiet input{margin:0;height:17px;width:17px;accent-color:var(--accent)}
+#help{display:block;font-size:14px;color:var(--muted)}
+#meter{margin:0 auto 22px;font-size:14px;color:var(--muted)}
+#signal{vertical-align:middle;width:min(52%,210px);margin-left:6px;accent-color:var(--accent)}
+#retry{margin-top:16px}
+#filterOption{margin-left:16px}
+#previous{margin-top:12px}
+#previous summary{cursor:pointer;color:var(--accent);padding:10px 0;min-height:44px}
+#previous #earlier{margin:0;max-height:160px;overflow:auto;overflow-wrap:anywhere}
+@media(max-width:430px){#filterOption{margin:0 auto;display:flex;justify-content:center}}
+.settings{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:18px}
+.settings>div{display:flex;align-items:center;gap:12px}
+.settings label{font-size:14px;font-weight:550}
+.settings select{min-height:44px;border:1px solid #a4b6ae;color:var(--ink);background:#fff;border-radius:8px;padding:0 12px;font:500 14px Geist,system-ui,sans-serif}
+.langInfo{color:var(--muted);font-size:13px;max-width:45%}
+button:disabled,button:disabled:hover{cursor:wait;opacity:.68}
+#translation{margin-top:28px}
+#translated{font-size:19px;line-height:1.65;margin-top:14px;overflow-wrap:anywhere;color:var(--accent)}
+body:has(#recording:not([hidden])) :is(#translated,#text){max-height:9em;overflow-y:auto}
+#drop:has(#recording:not([hidden])){padding-block:20px}
+#drop #timer{margin-bottom:6px}
+#meter{margin-bottom:10px}
+#translation .row{flex-wrap:wrap}
+#drop{padding-block:30px}
+.wave{height:62px;margin-bottom:16px}
+main{margin:44px 0}
+.intro{margin-bottom:24px}
+@media(max-width:750px){
+ .settings{align-items:stretch;flex-direction:column;gap:7px}
+ .settings>div{justify-content:space-between}
+ .langInfo{max-width:none}
+ .settings select{max-width:56%}
+ .settings label{font-size:13px}
+ .sampleRow{flex-wrap:wrap}
+}
+@media(max-width:550px){
+ main{margin:28px 0}
+ #pick .actions{gap:8px}
+ #pick #record{width:100%;max-width:294px}
+ #pick button{font-size:13px}
+ #drop{padding:22px 12px}
+ #drop p{margin-bottom:16px}
+ #drop .wave{height:44px;margin-bottom:14px}
+}

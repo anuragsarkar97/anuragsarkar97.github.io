@@ -1,38 +1,107 @@
+import { boost } from './levels.js';
 import { createRecognizer } from './engine.js';
+import { enhance } from './filter.js';
 
-async function read(name, progress, size) {
-  const r = await fetch(new URL(name, import.meta.url), {cache: progress ? 'force-cache' : 'default'});
-  if (!r.ok) throw Error('Model download failed. Check your connection and retry.');
-  if (!progress) return new Uint8Array(await r.arrayBuffer());
-  const reader = r.body.getReader();
-  let bytes = 0;
-  const buffer = new Uint8Array(size);
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    if (bytes + value.length > size) throw Error("Unexpected model file size.");
-    buffer.set(value, bytes);
-    progress(bytes += value.length);
-  }
-  return buffer.subarray(0, bytes);
+// Use a content-addressed store so updating the UI never evicts model shards.
+let cache, saved = true, weights, run, live, previous, mode;
+const cacheName = 'english64-assets-v1';
+const binaries = {
+  'english64.wasm': '56f39fb949305f96d70a8a99b06f221cf9062fb23caeeadc46b60d988b544e98',
+  'suppress.f32': '4e89b6eca00853f899032810088a362232694e73e41d4801467e32bb5707029f'
+};
+
+async function digest(bytes) {
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  return Array.from(hash, n => n.toString(16).padStart(2, '0')).join('');
 }
 
-let run;
+async function read(name, progress, size, hash = binaries[name]) {
+  const url = new URL(name, import.meta.url);
+  if (hash) url.searchParams.set('sha', hash);
+  const get = async () => {
+    if (cache && hash) {
+      try {
+        const hit = await cache.match(url);
+        if (hit) {
+          const data = new Uint8Array(await hit.arrayBuffer());
+          if (await digest(data) === hash) return data;
+          await cache.delete(url);
+        }
+      } catch { saved = false; }
+    }
+    const response = await fetch(url, {cache: 'no-store'});
+    if (!response.ok) throw Error('Could not download ' + name);
+    let data;
+    if (progress) {
+      const reader = response.body.getReader();
+      data = new Uint8Array(size);
+      let count = 0;
+      for (;;) {
+        const {value, done} = await reader.read();
+        if (done) break;
+        data.set(value, count);
+        progress(count += value.length);
+      }
+      if (count !== size) throw Error('Incomplete model download.');
+    } else data = new Uint8Array(await response.arrayBuffer());
+    if (hash) {
+      if (await digest(data) !== hash) throw Error('Model verification failed.');
+      if (cache) {
+        try { await cache.put(url, new Response(data)); }
+        catch { saved = false; }
+      }
+    }
+    return data;
+  };
+  return hash && navigator.locks ? navigator.locks.request(cacheName + hash, get) : get();
+}
+
+async function initialize() {
+  try { cache = await caches.open(cacheName); } catch { saved = false; }
+  let last = -1;
+  run = await createRecognizer(read, fraction => {
+    const percent = Math.floor(fraction * 100);
+    if (percent !== last) postMessage({type:'load', percent:last = percent});
+  });
+  weights = new Float32Array((await read('suppress.f32')).buffer);
+  postMessage({type:'ready', saved});
+}
+
+function prepare(pcm, setting) {
+  if (setting === 2) pcm = enhance(pcm, weights);
+  if (setting) boost(pcm);
+  return pcm;
+}
+
 self.onmessage = async ({data}) => {
   try {
-    let last = -1;
-    run ??= await createRecognizer(read, fraction => {
-      const percent = Math.floor(fraction * 100);
-      if (percent !== last) postMessage({type: 'load', percent: last = percent});
-    });
-    postMessage({type: 'decode', percent: 0});
+    if (data.type === 'init') return await initialize();
+    if (data.type === 'start') {
+      mode = data.mode;
+      previous = '';
+      live = run.live(mode);
+      return;
+    }
+    if (data.type === 'frame') {
+      if (!live) return;
+      const text = live(prepare(data.pcm, mode), data.last);
+      if (text !== previous) postMessage({type:'caption', text:previous = text});
+      if (data.last) live = null;
+      return;
+    }
+    if (data.type !== 'file') return;
+    live = null;
+    const t = performance.now();
+    if (data.mode === 2) postMessage({type:'filter'});
+    const pcm = prepare(data.pcm, data.mode);
     let count = 0;
-    const result = run(data, (fraction, segments) => {
-      postMessage({type: 'decode', percent: Math.round(fraction * 100), added: segments.slice(count)});
+    const result = run(pcm, (fraction, segments) => {
+      postMessage({type:'decode', percent:Math.round(fraction * 100), added:segments.slice(count)});
       count = segments.length;
-    });
-    postMessage({type: 'done', result});
+    }, data.mode);
+    result.elapsed = (performance.now() - t) / 1000;
+    postMessage({type:'done', result});
   } catch (error) {
-    postMessage({type: 'error', message: error.message});
+    postMessage({type:'error', message:error.message, stage:data.type});
   }
 };

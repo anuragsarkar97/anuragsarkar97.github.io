@@ -1,7 +1,99 @@
+import { setSource } from './translate.js';
 const $ = id => document.getElementById(id);
 const audio = document.querySelector('audio');
 const bar = document.querySelector('progress');
 const sampleRow = document.querySelector('.sampleRow');
+function syncMode() {
+  $('filterOption').hidden = !$('quiet').checked;
+  if (!$('quiet').checked) $('reduce').checked = false;
+}
+$('quiet').onchange = syncMode;
+syncMode();
+let lastClip, meterContext, meterFrame, capture, fullStream, warm = false;
+const mode = () => $('reduce').checked ? 2 : $('quiet').checked ? 1 : 0;
+const tabSupported = !!navigator.mediaDevices?.getDisplayMedia;
+$('tab').hidden = !tabSupported;
+if (!tabSupported) document.querySelector('#pick p').textContent = 'Use your microphone or choose an audio file.';
+const shell = 'serviceWorker' in navigator
+  ? navigator.serviceWorker.register('./sw.js', {scope:'./', updateViaCache:'none'})
+     .then(() => navigator.serviceWorker.ready).then(() => true).catch(() => false)
+  : Promise.resolve(false);
+function controls(enabled) {
+  for (const id of ['record','tab','choose','sample']) $(id).disabled = !enabled;
+}
+function loadModel() {
+  worker?.terminate();
+  warm = ready = false;
+  controls(false);
+  $('reload').hidden = true;
+  $('error').hidden = true;
+  $('note').textContent = 'Loading English64 · 46 MB';
+  worker = new Worker(new URL('./worker.js', import.meta.url), {type:'module'});
+  worker.onmessage = receive;
+  worker.onerror = () => failed('Decoder unavailable. Try a recent version of Chrome or Edge.');
+  worker.postMessage({type:'init'});
+}
+function failed(message) {
+  if (!$('pick').hidden && !warm) {
+    worker?.terminate();
+    $('note').textContent = 'Model unavailable';
+    $('reload').hidden = false;
+    $('error').textContent = message + ' Check your connection and retry.';
+    $('error').hidden = false;
+  } else reset(message);
+}
+function display(text, final = false) {
+  $('text').textContent = text;
+  $('result').hidden = !text;
+  if (!$('recording').hidden) $('text').scrollTop = $('text').scrollHeight;
+  setSource(text, final);
+}
+function stopMeter() {
+  if (capture) {
+    capture.port.onmessage = null;
+    capture.disconnect();
+    capture = null;
+  }
+  cancelAnimationFrame(meterFrame);
+  meterContext?.close().catch(() => {});
+  meterContext = null;
+  $('meter').hidden = true;
+}
+async function startMeter(stream, id) {
+  try {
+    const context = meterContext;
+    await context.audioWorklet.addModule('./capture.js');
+    if (id !== generation || context !== meterContext) return;
+    if (context.sampleRate !== 16000) throw Error('Unsupported input rate');
+    const analyser = meterContext.createAnalyser();
+    const source = context.createMediaStreamSource(stream);
+    source.connect(analyser);
+    capture = new AudioWorkletNode(context, 'english64-input', {
+      channelCount:1, channelCountMode:'explicit', outputChannelCount:[1],
+      processorOptions:{chunk:mode() === 2 ? 8000 : 2560}
+    });
+    capture.port.onmessage = ({data:pcm}) => {
+      if (id === generation && recorder) worker.postMessage({type:'frame',pcm}, [pcm.buffer]);
+    };
+    source.connect(capture);
+    capture.connect(context.destination);
+    const samples = new Float32Array(analyser.fftSize);
+    $('meter').hidden = false;
+    const readLevel = () => {
+      analyser.getFloatTimeDomainData(samples);
+      let sum = 0;
+      for (const value of samples) sum += value * value;
+      $('signal').value = Math.max(-85, 10 * Math.log10(sum / samples.length + 1e-12));
+      meterFrame = requestAnimationFrame(readLevel);
+    };
+    readLevel();
+  } catch {
+    if (id === generation) {
+      stopMeter();
+      $('micStatus').textContent = 'Recording · captions available after Stop';
+    }
+  }
+}
 let worker, generation = 0, recorder, clock, ready = false;
 
 for (let i = 0; i < 95; i++) {
@@ -13,15 +105,20 @@ for (let i = 0; i < 95; i++) {
   document.querySelector('.wave').append(line);
 }
 
-function show(panel) {
+function show(panel, keep = false) {
   for (const id of ['pick', 'active', 'recording']) $(id).hidden = panel !== id;
+  $('retry').hidden = true;
+  $('copyTarget').textContent = 'Copy';
   sampleRow.hidden = panel !== 'pick';
-  $('error').hidden = $('result').hidden = true;
-  $('text').textContent = '';
+  $('error').hidden = true;
+  if (!keep) display('');
   $('copy').textContent = 'Copy';
 }
 function endMic() {
+  stopMeter();
   clearInterval(clock);
+  fullStream?.getTracks().forEach(t => t.stop());
+  fullStream = null;
   if (recorder) {
     if (recorder.state !== 'inactive') recorder.stop();
     recorder.stream.getTracks().forEach(t => t.stop());
@@ -35,12 +132,16 @@ function reset(error) {
     worker = null;
   }
   endMic();
+  lastClip = null;
+  $('previous').hidden = true;
+  $('previous').open = false;
+  $('earlier').textContent = '';
   URL.revokeObjectURL(audio.src);
   audio.removeAttribute('src');
   audio.load();
   show('pick');
   $('choose').focus();
-  $('note').textContent = ready ? 'Model ready on this device' : '46 MB download on first use';
+  if (!worker) loadModel();
   if (error) {
     $('error').textContent = error;
     $('error').hidden = false;
@@ -53,13 +154,29 @@ function progress(message, percent) {
   else bar.value = percent;
 }
 function receive({data}) {
-  if (data.type === 'error') return reset(data.message);
-  if (data.type === 'load') return progress('Loading English64-MR', data.percent);
+  if (data.type === 'error') return failed(data.message);
+  if (data.type === 'load') {
+    $('note').textContent = 'Loading English64 · ' + data.percent + '% of 46 MB';
+    return;
+  }
+  if (data.type === 'ready') {
+    warm = ready = true;
+    controls(true);
+    $('note').textContent = data.saved ? 'Model cached on this device' : 'Ready · temporary storage';
+    if (data.saved) shell.then(ok => {
+      if (ok && warm) $('note').textContent = 'Model cached · ready offline';
+    });
+    return;
+  }
+  if (data.type === 'caption') {
+    if (!$('recording').hidden) display(data.text);
+    return;
+  }
+  if (data.type === 'filter') return progress('Reducing background noise');
   if (data.type === 'decode') {
     progress('Transcribing', data.percent);
-    for (const { text } of data.added || []) {
-      $('result').hidden = false;
-      $('text').append(($('text').textContent ? ' ' : '') + text);
+    if (!finalizing && data.added?.length) {
+      display([$('text').textContent, ...data.added.map(s => s.text)].filter(Boolean).join(' '));
     }
     return;
   }
@@ -68,12 +185,19 @@ function receive({data}) {
   $('clear').textContent = 'Start over';
   bar.hidden = true;
   progress(text ? seconds.toFixed(1) + ' s of audio transcribed in ' + elapsed.toFixed(2) + ' s' : 'No speech detected. Try another recording.');
-  $('result').hidden = !text;
-  $('text').textContent = text;
+  $('retry').hidden = !!text && !$('quiet').checked;
+  $('retry').textContent = !$('quiet').checked ? 'Retry in Whisper mode' :
+    $('reduce').checked ? 'Retry without noise reduction' : 'Retry with noise reduction';
+  if (!text && $('quiet').checked) progress('No speech detected. Try moving closer to the microphone in a quieter room.');
+  if (text && $('quiet').checked) $('status').textContent += $('reduce').checked ? ' · Whisper mode with noise reduction' : ' · Whisper mode';
+  display(text, true);
 }
-async function transcribe(blob, name) {
+let finalizing = false;
+async function transcribe(blob, name, keep = false) {
+  finalizing = keep;
+  ready = false;
   const id = ++generation;
-  show('active');
+  show('active', keep);
   $('filename').textContent = name;
   $('clear').textContent = 'Cancel';
   $('clear').focus();
@@ -86,6 +210,8 @@ async function transcribe(blob, name) {
       blob = await r.blob();
     }
     if (id !== generation) return;
+    lastClip = blob;
+    URL.revokeObjectURL(audio.src);
     audio.src = URL.createObjectURL(blob);
     const decoded = await new OfflineAudioContext(1, 1, 16000).decodeAudioData(await blob.arrayBuffer());
     if (id !== generation) return;
@@ -94,18 +220,22 @@ async function transcribe(blob, name) {
       const samples = decoded.getChannelData(c);
       for (let i = 0; i < pcm.length; i++) pcm[i] += samples[i] / decoded.numberOfChannels;
     }
-    if (!worker) {
-      progress('Loading English64-MR', 0);
-      worker = new Worker(new URL('./worker.js', import.meta.url), {type: 'module'});
-      worker.onmessage = receive;
-      worker.onerror = () => reset('Decoder unavailable. Try a recent version of Chrome or Edge.');
-    }
-    ready = false;
-    worker.postMessage(pcm, [pcm.buffer]);
+    worker.postMessage({type:'file',pcm,mode:mode()},[pcm.buffer]);
   } catch (e) {
     if (id === generation) reset(e.name === 'EncodingError' ? 'Could not decode this file. Try a WAV or MP3 recording.' : e.message);
   }
 }
+$('retry').onclick = () => {
+  if ($('text').textContent) {
+    $('earlier').textContent = $('text').textContent;
+    $('previous').hidden = false;
+    $('previous').open = false;
+  }
+  if ($('quiet').checked) $('reduce').checked = !$('reduce').checked;
+  else $('quiet').checked = true;
+  syncMode();
+  transcribe(lastClip, $('filename').textContent);
+};
 $('choose').onclick = () => $('file').click();
 $('file').onchange = e => {
   const file = e.target.files[0];
@@ -122,32 +252,60 @@ $('drop').ondragleave = () => $('drop').classList.remove('over');
 $('drop').ondrop = e => {
   $('drop').classList.remove('over');
   const file = e.dataTransfer.files[0];
-  if (file && !$('pick').hidden) transcribe(file, file.name);
+  if (file && warm && !$('pick').hidden) transcribe(file, file.name);
 };
-$('record').onclick = async () => {
+$('record').onclick = () => listen(false);
+$('tab').onclick = () => listen(true);
+async function listen(tab) {
   const id = ++generation;
   show('recording');
-  $('micStatus').textContent = 'Allow microphone access to start';
+  $('micStatus').textContent = tab ? 'Select a browser tab and enable tab audio' : 'Allow microphone access to start';
+  document.querySelector('label[for="signal"]').textContent = tab ? 'Tab level' : 'Mic level';
   $('timer').textContent = '';
   $('stop').hidden = true;
   $('discard').focus();
   let stream;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({audio: true});
+    // Request capture directly within the user gesture. Never record video.
+    const requested = tab
+      ? navigator.mediaDevices.getDisplayMedia({video:{displaySurface:'browser'},audio:true,systemAudio:'exclude',selfBrowserSurface:'exclude'})
+      : navigator.mediaDevices.getUserMedia({audio:true});
+    try {
+      meterContext = new AudioContext({sampleRate:16000});
+      meterContext.resume().catch(() => {});
+    } catch { meterContext = null; }
+    stream = await requested;
     if (id !== generation) return stream.getTracks().forEach(t => t.stop());
+    fullStream = stream;
+    if (!stream.getAudioTracks().length) return reset('No audio shared. Select a browser tab and enable tab audio.');
+    if (tab && stream.getVideoTracks()[0]?.getSettings().displaySurface &&
+        stream.getVideoTracks()[0].getSettings().displaySurface !== 'browser') {
+      return reset('Choose a browser tab with audio instead of a window or screen.');
+    }
+    for (const track of stream.getTracks()) track.onended = () => {
+      if (id === generation && recorder) endMic();
+    };
+    const input = new MediaStream(stream.getAudioTracks());
+    ready = false;
+    worker.postMessage({type:'start',mode:mode()});
     const parts = [];
-    const mic = recorder = new MediaRecorder(stream);
+    const mic = recorder = new MediaRecorder(input);
     mic.ondataavailable = e => parts.push(e.data);
     mic.onerror = () => { if (id === generation) reset('Recording failed. Try a file instead.'); };
     mic.onstop = () => {
       stream.getTracks().forEach(t => t.stop());
       if (id !== generation) return;
+      stopMeter();
       clearInterval(clock);
       recorder = null;
-      transcribe(new Blob(parts, {type: mic.mimeType}), 'Microphone recording');
+      fullStream?.getTracks().forEach(t => t.stop());
+      fullStream = null;
+      worker.postMessage({type:'frame',pcm:new Float32Array(0),last:true});
+      transcribe(new Blob(parts, {type:mic.mimeType}), tab ? 'Tab recording' : 'Microphone recording', true);
     };
-    mic.start();
-    $('micStatus').textContent = 'Recording';
+    mic.start(1000);
+    $('micStatus').textContent = tab ? 'Listening to tab audio' : 'Listening to your microphone';
+    startMeter(input, id);
     $('stop').hidden = false;
     $('stop').focus();
     const start = Date.now();
@@ -159,25 +317,31 @@ $('record').onclick = async () => {
     clock = setInterval(tick, 500);
   } catch {
     stream?.getTracks().forEach(t => t.stop());
-    if (id === generation) reset('Microphone unavailable. Check site permissions or choose an audio file.');
+    if (id === generation) reset(tab ? 'Tab sharing canceled or unavailable. Choose a tab with audio.' : 'Microphone unavailable. Check site permissions or choose an audio file.');
   }
 };
 $('stop').onclick = endMic;
 window.addEventListener('pagehide', () => { if (!$('recording').hidden) reset(); });
-$('copy').onclick = async () => {
-  try {
-    await navigator.clipboard.writeText($('text').textContent);
-    $('copy').textContent = 'Copied';
-    setTimeout(() => { $('copy').textContent = 'Copy'; }, 1800);
-  } catch {
-    window.getSelection().selectAllChildren($('text'));
-    $('copy').textContent = 'Select and copy';
-  }
-};
-$('save').onclick = () => {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([$('text').textContent + '\n'], {type: 'text/plain'}));
-  a.download = 'transcript.txt';
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-};
+function exportControls(copy, save, element, filename) {
+  $(copy).onclick = async () => {
+    try {
+      await navigator.clipboard.writeText($(element).textContent);
+      $(copy).textContent = 'Copied';
+      setTimeout(() => { $(copy).textContent = 'Copy'; },1800);
+    } catch {
+      window.getSelection().selectAllChildren($(element));
+      $(copy).textContent = 'Select and copy';
+    }
+  };
+  $(save).onclick = () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([$(element).textContent + '\n'], {type:'text/plain'}));
+    a.download = filename;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href),1000);
+  };
+}
+exportControls('copy','save','text','transcript.txt');
+exportControls('copyTarget','saveTarget','translated','translation.txt');
+$('reload').onclick = loadModel;
+loadModel();

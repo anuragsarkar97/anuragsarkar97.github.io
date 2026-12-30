@@ -1,0 +1,28 @@
+--- file.rs
++++ file.rs
+@@ -34,6 +34,7 @@
+     audio_eof: bool,      // true after `finish()`
+     vad: VadState,        // where the VAD is: its state, whether it's in speech, the global samples it has heard
+     vad_in: bool,
++    pub(crate) quiet: u32,
+     vad_done: usize,
+     lang: usize, // its place among the model's languages
+     beam: usize,
+@@ -58,7 +59,7 @@
+         let lang = m.one_lang(lang)?;
+         Ok(Transcription {
+             m, audio: Vec::new(), vf: Vec::new(), base_frame: 0, total_samples: 0, audio_eof: false,
+-            vad: VadState::new(), vad_in: false, vad_done: 0,
++            vad: VadState::new(), quiet: 0, vad_in: false, vad_done: 0,
+             lang, beam: beam.max(1), open0: 0, ctx: 0, eou_tried_to: 0, ended: true, last_end: 0.0,
+             para: crate::tinypar::ParaState::new(), pending: alloc::collections::VecDeque::new(),
+             ctx_graph: None, eof: false,
+@@ -151,7 +152,7 @@
+     /// piece doesn't wait for all of it to be heard.
+     fn heard_to(&mut self, to: usize) {
+         let to = to.min(self.total_frames());
+-        let (vad_on, vad_off) = (self.m.asr.vad_on, self.m.asr.vad_off);
++        let (vad_on, vad_off) = match self.quiet { 1 => (0.12, 0.07), 2 => (0.025, 0.012), _ => (self.m.asr.vad_on, self.m.asr.vad_off) };
+         let base_samp = self.base_frame * FR as usize;
+         for f in self.base_frame + self.vf.len()..to {
+             let end = (f + 1) * FR as usize;

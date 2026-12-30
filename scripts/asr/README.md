@@ -1,6 +1,10 @@
 # English64-MR in V8
 
-[Open the transcriber](https://anuragsarkar97.github.io/asr/) and try the LibriSpeech sample, choose an English recording, or record and stop. Recognition starts after recording stops. Only the app and model assets are fetched. The browser decodes the whole recording in memory, so long files need additional RAM.
+[Open live captions](https://anuragsarkar97.github.io/asr/) in desktop Chrome. The English speech model, WASM and optional noise filter download automatically on page load (about 46 MB). **Start listening** requests the microphone. **Tab audio** opens the browser share picker. Choose a tab and include audio. The app only records its audio track. Captions are provisional until Stop, when the file decoder checks the entire recording. Choose audio and drag-and-drop still work.
+
+Pick a language for [on-device translation](https://developer.chrome.com/docs/ai/translator-api). Chrome manages these optional downloads. Translation support depends on the browser and language pair. It accepts English speech as input. Each new partial can change both captions and translation. No audio or transcript is sent to a translation server. The browser holds the recording locally for playback and retry until reset. Long recordings require extra memory.
+
+The service worker is scoped to /asr/ and caches the shell for offline reload. A separate content-addressed Cache Storage store keeps the model. Each binary is checked before use. Corrupt entries are replaced individually. Browser storage can be evicted, and private sessions may retain only temporary copies. Clear site data to delete the saved assets. Translation packs are separate browser resources.
 
 ## Run locally
 
@@ -15,6 +19,7 @@ Use Node 22.12+ to run the included smoke test or transcribe raw little-endian 1
 
 ```sh
 node scripts/asr/transcribe.mjs
+node scripts/asr/stream-test.mjs
 ffmpeg -i recording.m4a -ar 16000 -ac 1 -f f32le clip.f32
 node scripts/asr/transcribe.mjs clip.f32
 ```
@@ -23,7 +28,7 @@ Import [createRecognizer](../../asr/engine.js) and pass an async function that r
 
 ## Rebuild
 
-The static [asr directory](../../asr) already contains the weights and decoder. The five gzip files are content-addressed and verified against model.json before loading. The compressed assets total about 46 MB including the WASM module. Build from the repository root with a current stable Rust compiler.
+The static [asr directory](../../asr) already contains the weights and decoder. The five gzip files are content-addressed and verified against model.json before loading. The compressed assets total about 46 MB including the WASM module. Build from the repository root with a current stable Rust compiler and Python 3. After editing static assets run `python3 scripts/asr/refresh.py` to update the pinned binary hashes and shell cache version. The build script does this automatically. Close all existing ASR tabs before testing a new offline shell.
 
 ```sh
 rustup target add wasm32-unknown-unknown

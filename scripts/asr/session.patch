@@ -1,0 +1,15 @@
+--- session.rs
++++ session.rs
+@@ -47,2 +47,3 @@
+ pub struct Session<'m> {
++    pub(crate) sensitivity: u32,
+     m: &'m Models,
+@@ -99,2 +100,3 @@
+         Ok(Session {
++            sensitivity: 0,
+             m,
+@@ -539,3 +541,3 @@
+         // Silero, 32 ms chunks; speech from p > vad_on until p <= vad_off
+-        let (vad_on, vad_off) = (self.m.asr.vad_on, self.m.asr.vad_off);
++        let (vad_on, vad_off) = match self.sensitivity { 1 => (0.12, 0.07), 2 => (0.025, 0.012), _ => (self.m.asr.vad_on, self.m.asr.vad_off) };
+         self.vbuf.extend_from_slice(&f);

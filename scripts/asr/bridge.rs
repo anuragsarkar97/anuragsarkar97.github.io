@@ -9,6 +9,7 @@ struct Engine {
     upload: Vec<u8>,
     acoustic: Vec<u8>,
     models: Option<&'static Models>,
+    live: Option<crate::Session<'static>>,
     decoder: Option<Transcription<'static>>,
     pcm: Vec<f32>,
     text: String,
@@ -64,7 +65,7 @@ pub extern "C" fn accept_asset() -> bool {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn start_audio() -> *mut f32 {
+pub extern "C" fn start_audio(quiet: u32) -> *mut f32 {
     ENGINE.with_borrow_mut(|e| {
         if e.stage != SIZES.len() {
             return std::ptr::null_mut();
@@ -73,6 +74,7 @@ pub extern "C" fn start_audio() -> *mut f32 {
         if e.decoder.is_none() {
             return std::ptr::null_mut();
         }
+        e.decoder.as_mut().unwrap().quiet = quiet;
         e.pcm.resize(16000, 0.);
         e.text.clear();
         e.pcm.as_mut_ptr()
@@ -113,4 +115,73 @@ pub extern "C" fn push_audio(n: usize, last: bool) -> i32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn segment_data() -> *const u8 {
     ENGINE.with_borrow(|e| e.text.as_ptr())
+}
+
+// Live sessions emit permanent words and a revisable suffix. Keep committed
+// history in JS so the WASM instance only sends the current delta.
+fn append_words(text: &mut String, words: &[crate::Word]) {
+    for word in words {
+        if !text.is_empty() && !word.join {
+            text.push(' ');
+        }
+        text.push_str(&word.text);
+    }
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn start_live(quiet: u32) -> *mut f32 {
+    ENGINE.with_borrow_mut(|e| {
+        if e.stage != SIZES.len() {
+            return std::ptr::null_mut();
+        }
+        let opt = crate::Options {
+            beam: 8,
+            low_cpu: true,
+            decode_rtf: 0.16,
+            ..Default::default()
+        };
+        let Ok(mut session) = crate::Session::new(e.models.unwrap(), "en", opt) else {
+            return std::ptr::null_mut();
+        };
+        session.sensitivity = quiet;
+        e.live = Some(session);
+        e.pcm.resize(16000, 0.);
+        e.pcm.as_mut_ptr()
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn push_live(n: usize, last: bool) -> i32 {
+    ENGINE.with_borrow_mut(|e| {
+        let Some(dec) = &mut e.live else { return -1 };
+        if n > e.pcm.len() || !e.pcm[..n].iter().all(|x| x.is_finite()) {
+            return -1;
+        }
+        let mut events = dec.push(&e.pcm[..n]);
+        if last {
+            events.extend(dec.finish());
+        }
+        e.text.clear();
+        for event in events {
+            match event {
+                crate::Event::Commit(ws) => {
+                    e.text.push('C');
+                    append_words(&mut e.text, &ws);
+                }
+                crate::Event::Replace(ws) => {
+                    e.text.push('R');
+                    append_words(&mut e.text, &ws);
+                }
+                crate::Event::Partial { open, tail } => {
+                    e.text.push('P');
+                    append_words(&mut e.text, &open);
+                    append_words(&mut e.text, &tail);
+                }
+                _ => continue,
+            }
+            e.text.push('\n');
+        }
+        if last {
+            e.live = None;
+        }
+        e.text.len() as i32
+    })
 }
