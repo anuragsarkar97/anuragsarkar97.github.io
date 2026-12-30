@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Audio to text · English64</title>
+  <link rel="canonical" href="https://anuragsarkar97.github.io/asr/">
+  <meta name="description" content="Transcribe English audio locally with English64-MR in WebAssembly. Pick a recording or use your microphone. Your audio stays on this device.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23006c59'/%3E%3Cpath stroke='white' stroke-width='3' d='M6 12v8m5-13v18m5-14v10m5-16v22m5-15v8'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header>
+    <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 13v6m5-11v16m6-20v24m6-18v12m5-9v6"/></svg>English64</div>
+    <a href="https://github.com/anuragsarkar97/anuragsarkar97.github.io/tree/master/scripts/asr">Source code <span aria-hidden="true">↗</span></a>
+  </header>
+  <main id="transcriber">
+    <h1>Audio to text</h1>
+    <p class="intro">Transcribe English speech in your browser. Your audio stays on this device.</p>
+    <div id="drop">
+      <div id="pick">
+        <div class="wave" aria-hidden="true"></div>
+        <h2>Drop an audio file here</h2>
+        <p>WAV, MP3, M4A or another format your browser supports</p>
+        <div class="actions">
+          <input type="file" id="file" accept="audio/*,.m4a,.wav,.mp3,.webm,.ogg,.flac" hidden>
+          <button class="primary" id="choose"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/></svg>Choose audio</button>
+          <button id="record"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v4m-4 0h8"/></svg>Record</button>
+        </div>
+      </div>
+      <div id="recording" hidden>
+        <h2 id="micStatus">Allow microphone access to start</h2>
+        <p id="timer"></p>
+        <div class="actions"><button id="stop" class="primary" hidden>Stop and transcribe</button><button id="discard">Cancel</button></div>
+      </div>
+      <div id="active" hidden>
+        <div class="row"><strong id="filename"></strong><button id="clear">Cancel</button></div>
+        <audio controls preload="metadata" aria-label="Audio playback"></audio>
+        <div class="row"><span id="status" role="status"></span><span id="percent"></span></div>
+        <progress max="100" aria-label="Progress"></progress>
+      </div>
+    </div>
+    <p id="error" role="alert" hidden></p>
+    <div class="sampleRow">
+      <button id="sample"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 4 12 8-12 8Z"/></svg>Try sample <span>0:06</span></button>
+      <span id="note">46 MB download on first use</span>
+    </div>
+    <section id="result" hidden>
+      <div class="row"><h2>Transcript</h2><div class="actions"><button id="copy">Copy</button><button id="save">Save .txt</button></div></div>
+      <p id="text" dir="auto"></p>
+    </section>
+    <noscript>This transcriber requires JavaScript and WebAssembly.</noscript>
+  </main>
+  <footer><span>English64-MR · WebAssembly</span><a href="./credits.txt">Model &amp; credits</a></footer>
+</body>
+</html>

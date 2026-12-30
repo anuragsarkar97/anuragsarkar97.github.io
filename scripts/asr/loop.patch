@@ -1,0 +1,38 @@
+--- model.rs
++++ model.rs
+@@ -972,7 +972,20 @@
+         let orig = copy(x);
+         let (mut y, dt) = downsample(x, t, d, &self.down);
+         masked.resize(left + dt, false);
++        let shared=st.is_none() && d==512 && self.ds==8 && self.layers.len()==3;
+         run(&self.layers, &mut y, dt, st, left, &masked, pos_dim);
++        if shared {
++            if let Some(g)=rescore64::gate(){
++                let first=copy(&y);
++                run(&self.layers,&mut y,dt,None,left,&masked,pos_dim);
++                for (z,w) in first.chunks_exact(d).zip(y.chunks_exact_mut(d)){
++                    let sq=z.iter().map(|v|v*v).sum::<f32>();
++                    let proj=z.iter().zip(&g[512..]).map(|(x,y)|x*y).sum::<f32>()/(sq+0.000512).sqrt();
++                    for j in 0..d {w[j]=z[j]+sigmoid(g[j]+proj)*(w[j]-z[j]);}
++                }
++                give(first);
++            }
++        }
+         let mut up = zeros(t * d);
+         for i in 0..t {
+             up[i * d..(i + 1) * d].copy_from_slice(&y[(i / self.ds) * d..(i / self.ds + 1) * d]);
+@@ -2350,7 +2363,7 @@
+                 h.logp += cg.finalize(h.ctx);
+             }
+         }
+-        Model::best(&done)
++        rescore64::best(&self.pieces,&done)
+     }
+ 
+     fn start_beam(&self, lang: usize) -> Vec<Hyp> {
+@@ -2764,3 +2777,5 @@
+         assert!(Model::from_bytes(&bad).is_err());
+     }
+ }
++
++include!("rescore.rs");

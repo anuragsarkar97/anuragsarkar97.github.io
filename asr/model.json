@@ -1,0 +1,32 @@
+[
+  {
+    "name": "english-56eb669ae465.pack",
+    "bytes": 30368026,
+    "size": 36115239,
+    "sha256": "56eb669ae46574939e9e3a1bc27775ec2174cc1d6ec37377bb645508f54fd6b9"
+  },
+  {
+    "name": "vad-cce57aeb1746.pack",
+    "bytes": 1937158,
+    "size": 2204103,
+    "sha256": "cce57aeb1746efac57facc8a9337df5841cae0973ac9245082742a60ec3ef782"
+  },
+  {
+    "name": "english-5ec586cf1ae5.pack",
+    "bytes": 3829,
+    "size": 4096,
+    "sha256": "5ec586cf1ae5f42b3904c4336435704d3bd21a0c9618ee83c4c86eb804817f16"
+  },
+  {
+    "name": "e64-neural-288b5e5dcc09.pack",
+    "bytes": 1237294,
+    "size": 1332096,
+    "sha256": "288b5e5dcc09ef363415ba22d82ad3070d4b2f919f3815de1f3d0f1b1daa630b"
+  },
+  {
+    "name": "e64-words-7f71dfe70a39.pack",
+    "bytes": 11730348,
+    "size": 21057164,
+    "sha256": "7f71dfe70a391c1d8c46bf1505acf78faff8b4519312f02f5d959d9438ffe1b4"
+  }
+]

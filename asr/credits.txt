@@ -1,0 +1,24 @@
+English64-MR • English speech recognition in WebAssembly
+
+Adapted from Telegram TinyASR with English-only quantization, a gated encoder
+loop, two language models and a SIMD WebAssembly port of the Rust runtime.
+The model uses additional quantization-aware training with multi-resolution
+spectral targets and intermediate representations from Whisper Large V3.
+Whisper is only used during training.
+
+TinyASR model and runtime (Apache 2.0, see LICENSE-TinyASR.txt)
+https://huggingface.co/TelegramMessenger/TinyASR/tree/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239
+https://github.com/dkaraush/tinyasr/tree/c2e03f26442ab2e4b9e14c3919a85eede2f86d84
+Silero VAD (MIT, see LICENSE-Silero.txt)
+https://github.com/snakers4/silero-vad
+
+Additional training sources
+https://huggingface.co/datasets/google/fleurs (US English)
+https://huggingface.co/datasets/Salesforce/wikitext (WikiText-103 raw,
+derived from English Wikipedia contributors)
+https://huggingface.co/mlx-community/whisper-large-v3-mlx
+
+Example audio adapted to mono PCM WAV from LibriSpeech 1272-128104-0000,
+V. Panayotov, G. Chen, D. Povey and S. Khudanpur, via
+https://huggingface.co/datasets/hf-internal-testing/librispeech_asr_dummy
+https://www.openslr.org/12/ • https://creativecommons.org/licenses/by/4.0/
