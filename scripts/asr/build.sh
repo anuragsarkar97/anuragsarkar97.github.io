@@ -10,6 +10,7 @@ else
   curl -fsSL https://codeload.github.com/dkaraush/tinyasr/tar.gz/c2e03f26442ab2e4b9e14c3919a85eede2f86d84 | tar xz -C "$tmp" --strip-components=1
 fi
 cd "$tmp/src"
+patch -s context.rs < "$here/context.patch"
 patch -s session.rs < "$here/session.patch"
 patch -s file.rs < "$here/quiet.patch"
 patch -s model.rs < "$here/loop.patch"

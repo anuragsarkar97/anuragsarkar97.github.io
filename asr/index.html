@@ -51,10 +51,14 @@
             </select>
           </div>
           <small id="examples">Choose a vocabulary to help with names and technical terms.</small>
+          <div id="aiOptions" hidden>
+            <label class="quiet"><input type="checkbox" id="shorten" aria-describedby="aiHelp">Use AI short forms</label>
+            <small id="aiHelp">Write “large language model” as LLM and “multilayer perceptron” as MLP.</small>
+          </div>
           <div id="personal" hidden>
-            <label for="names">Team, project or product names</label>
-            <textarea id="names" rows="3" maxlength="1800" placeholder="Project Atlas&#10;Northstar" autocomplete="off" autocorrect="off" spellcheck="false" aria-describedby="limits count"></textarea>
-            <small id="limits">One short English name per line. These hints stay in this tab until you reload.</small>
+            <label for="names">Names and aliases</label>
+            <textarea id="names" rows="3" maxlength="1800" placeholder="Project Atlas&#10;Northstar = North Star" autocomplete="off" autocorrect="off" spellcheck="false" aria-describedby="limits count"></textarea>
+            <small id="limits">One name per line. For an alias, put your preferred spelling first, as in “Northstar = North Star”. Hints stay in this tab until you reload.</small>
             <div class="row"><small id="count" role="status"></small><button type="button" id="forget">Clear names</button></div>
           </div>
           <label class="quiet"><input type="checkbox" id="phrases" checked>Short phrases</label>

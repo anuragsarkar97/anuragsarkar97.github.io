@@ -2,7 +2,9 @@
 
 [Open live captions](https://anuragsarkar97.github.io/asr/) in desktop Chrome. The English speech model, WASM and optional noise filter download automatically on page load (about 49 MB). **Start listening** requests the microphone. **Tab audio** opens the browser share picker. Choose a tab and include audio. The app only records its audio track. Captions are provisional until Stop, when the file decoder checks the entire recording. Choose audio and drag-and-drop still work.
 
-Open **Caption settings → Vocabulary** to choose **Engineering**, **Workplace** or **My terms only**. The two presets each include 44 terms. You can also add up to 20 short names, one per line. These hints stay in the current tab. Use **Clear names** or reload the page to remove them. Selecting a vocabulary turns off vocal isolation for speech. Choosing **Off** restores the earlier isolation setting.
+Open **Caption settings → Vocabulary** to choose **Engineering**, **Workplace** or **My terms only**. Engineering includes 74 terms and Workplace includes 44. Engineering joins spelled letters such as “L L M” and “M L P”. Enable **Use AI short forms** to shorten complete phrases such as “large language models” to “LLMs”. Leave it off to keep full phrases as spoken.
+
+You can also add up to 20 short names or aliases, one per line. Enter `Northstar = North Star` to use the preferred spelling on the left whenever the phrase on the right is recognized. Both spellings are passed to the decoder. Aliases use complete, case-insensitive matches and take priority over built-in formatting. These hints stay in the current tab. Use **Clear names** or reload the page to remove them. Selecting a vocabulary turns off vocal isolation for speech. Choosing **Off** restores the earlier isolation setting.
 
 The WASM decoder uses these phrases during beam search for live revisions and file transcription. The boost values in [vocabulary.js](../../asr/vocabulary.js) were calibrated on synthetic speech. Vocabulary hints are off by default.
 

@@ -1,3 +1,5 @@
+import {captionFormatter} from './vocabulary.js';
+let formatCaption = captionFormatter();
 import {phraseStream} from './bounded.js';
 import {loadSeparator} from './music.js';
 let separator, separate;
@@ -11,7 +13,7 @@ const cacheName = 'english64-assets-v1';
 const binaries = {
   'rap.delta':'0b0821e3efac9da562fda56e47be3ce95675a3a2287530bc1cc16aff56b8c507',
   'separator.bin':'f20a8d3d3f66e472e3a54430204b4b3d229b77cf721a073b79cb20dcc3403022',
-  'english64.wasm': 'fa9f217b7816b25e35c394d26629a4d40bf6eb7bf2e4438ebb834a5c42e2fdf5',
+  'english64.wasm': '8293c0c8a4538045aa32d4c8a487a9b5412248e89dfd10045d8952c43a747412',
   'suppress.f32': '4e89b6eca00853f899032810088a362232694e73e41d4801467e32bb5707029f'
 };
 
@@ -84,6 +86,7 @@ self.onmessage = async ({data}) => {
   try {
     if (data.type === 'init') return await initialize(data.rap);
     if (data.type === 'start' || data.type === 'file') {
+      formatCaption = captionFormatter(data.vocabulary);
       run.vocabulary(data.vocabulary?.list || [], data.vocabulary?.score || 0);
     }
     if (data.type === 'start') {
@@ -96,7 +99,7 @@ self.onmessage = async ({data}) => {
     if (data.type === 'frame') {
       if (!live) return;
       const mono=separate ? separate(data.pcm,data.right||data.pcm,!!data.last) : data.pcm;
-      const text = live(prepare(mono, mode), data.last);
+      const text = formatCaption(live(prepare(mono, mode), data.last));
       if (text !== previous) postMessage({type:'caption', text:previous = text});
       if (data.last) live = null;
       return;
@@ -120,9 +123,11 @@ self.onmessage = async ({data}) => {
     pcm=prepare(pcm,data.mode);
     let count = 0;
     const result = run(pcm, (fraction, segments) => {
-      postMessage({type:'decode', percent:Math.round(fraction * 100), added:segments.slice(count)});
+      postMessage({type:'decode', percent:Math.round(fraction * 100), added:segments.slice(count).map(s => ({...s, text:formatCaption(s.text)}))});
       count = segments.length;
     }, data.mode);
+    result.text = formatCaption(result.text);
+    for (const segment of result.segments) segment.text = formatCaption(segment.text);
     result.elapsed = (performance.now() - t) / 1000;
     postMessage({type:'done', result});
   } catch (error) {
