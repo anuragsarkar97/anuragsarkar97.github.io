@@ -32,3 +32,36 @@ assert.equal(hints.list.length,114);
 assert(hints.list.includes('LLM') && hints.list.includes('MLOps'));
 assert.equal(format('engineering','LLM\nllm')('M L P'),'MLP');
 console.log('Vocabulary, partial spellings, full terms, limits and profile isolation passed.');
+
+const systems = makeVocabulary('systems', names, false, true);
+assert.equal(terms.systems.length, 113);
+assert.equal(terms.companies.length, 80);
+assert.equal(systems.list.length, 231);
+assert(systems.list.includes('Prometheus') && systems.list.includes('Nykaa'));
+assert.equal(systems.list.filter(t => t === 'Datadog').length, 1);
+assert(systems.list.length <= 256);
+assert(Buffer.byteLength(systems.list.join('\n')) < 8192);
+const combined = captionFormatter(systems);
+assert.equal(combined('C R D T, r p c and G R P C.'), 'CRDT, RPC and gRPC.');
+assert.equal(combined('Open AI uses Git Hub, Cloud Flare and Dynamo DB.'), 'OpenAI uses GitHub, Cloudflare and DynamoDB.');
+assert.equal(combined('Razor Pay, Phone Pe, T C S, flip kart.'), 'Razorpay, PhonePe, TCS, Flipkart.');
+assert.equal(combined('Group 19 runs Zoo Keeper.'), 'Team19 runs ZooKeeper.');
+assert.equal(format('systems', 'Atlas = Zoo Keeper')('Zoo Keeper'), 'Atlas');
+const common='The apple, the raft, a stripe, the cap, a snowflake and a spanner.';
+assert.equal(combined(common), common);
+assert.equal(format('systems')('Flip Kart and Git Hub'),'Flip Kart and Git Hub');
+assert.equal(format('companies')('Flip Kart and Git Hub'),'Flipkart and GitHub');
+assert.equal(format('companies')('ZOO KEEPER'),'ZOO KEEPER');
+for(const profile of ['off','custom','']){
+  const v=makeVocabulary(profile,'',false,true);
+  assert.equal(v.list.length,0);
+  assert.equal(captionFormatter(v)('Open AI and G R P C'),'Open AI and G R P C');
+}
+for(const profile of ['systems','engineering','workplace']){
+  const v=makeVocabulary(profile,'',false,true);
+  assert(v.list.includes('Razorpay'));
+  assert.equal(captionFormatter(v)('I B M and Razor Pay'), 'IBM and Razorpay');
+}
+console.log('Distributed systems, company names, combined profiles and ordinary-word checks passed.');
+assert.equal(combined('The W A L and the C A P theorem.'),'The WAL and the CAP theorem.');
+assert.equal(combined('The wall and the acid.'),'The wall and the acid.');

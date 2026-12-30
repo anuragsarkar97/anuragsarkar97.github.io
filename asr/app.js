@@ -6,18 +6,25 @@ import {makeVocabulary, terms} from './vocabulary.js';
 const profile=$('profile'), names=$('names');
 const examples={
   engineering:terms.engineering.length+' terms including LLM, MLP, Kubernetes and AWS. Spelled letters like “L L M” are joined automatically.',
+  systems:terms.systems.length+' terms including Raft, quorum, consistent hashing, Kafka and gRPC.',
+  companies:terms.companies.length+' names including Microsoft, OpenAI, Infosys and PhonePe.',
   workplace:'44 terms including Jira, Confluence, Salesforce and SRE.',
   custom:'Give the recognizer hints for your own names and acronyms.'
 };
 const defaultHelp=$('examples').textContent;
 function vocabulary(){
-  const hints=makeVocabulary(profile.value, names.value, $('shorten').checked);
+  const hints=makeVocabulary(profile.value, names.value, $('shorten').checked, $('includeCompanies').checked);
   const {count,invalid}=hints;
   $('count').textContent=count+' of 20 entries'+(invalid?' · '+invalid+' skipped. Use one short name or alias per line.':'');
   $('forget').disabled=names.value.length===0;
   return hints;
 }
 let priorMusic;
+function updateSummary(){
+  const combined=!$('companyOption').hidden && $('includeCompanies').checked;
+  $('selected').textContent=profile.value?' · '+profile.selectedOptions[0].textContent+(combined?' + companies':''):'';
+}
+$('includeCompanies').onchange=updateSummary;
 function changeProfile(){
   const key=profile.value;
   if(key && priorMusic===undefined){
@@ -28,7 +35,8 @@ function changeProfile(){
   }
   $('personal').hidden=!key;
   $('aiOptions').hidden=key!=='engineering';
-  $('selected').textContent=key?' · '+profile.selectedOptions[0].textContent:'';
+  $('companyOption').hidden=!['engineering','systems','workplace'].includes(key);
+  updateSummary();
   $('examples').textContent=key?examples[key]+' Selecting a vocabulary turns off vocal isolation for speech.':defaultHelp;
   vocabulary();
 }
@@ -36,7 +44,10 @@ profile.onchange=changeProfile;
 names.oninput=vocabulary;
 $('forget').onclick=()=>{names.value='';vocabulary();names.focus();};
 window.addEventListener('pageshow',event=>{
-  if(!event.persisted){profile.value='';names.value='';changeProfile();}
+  if(!event.persisted){
+    profile.value='';names.value='';$('includeCompanies').checked=false;$('shorten').checked=false;
+    changeProfile();
+  }
 });
 const audio = document.querySelector('audio');
 const bar = document.querySelector('progress');

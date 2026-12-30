@@ -17,4 +17,5 @@ patch -s model.rs < "$here/loop.patch"
 cp "$here/bridge.rs" "$here/rescore.rs" .
 printf '\n#[allow(unsafe_code)] mod bridge;\n' >>lib.rs
 rustc --edition=2024 --crate-type=cdylib --target wasm32-unknown-unknown --cfg 'feature="std"' -C opt-level=3 -C target-feature=+simd128 -C panic=abort -C lto=fat -C strip=symbols -o "$here/../../asr/english64.wasm" lib.rs
+chmod 644 "$here/../../asr/english64.wasm"
 python3 "$here/refresh.py"

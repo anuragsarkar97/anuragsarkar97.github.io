@@ -1,7 +1,7 @@
 // Only the /asr/ application shell is intercepted. No recordings, blob URLs,
 // model files or other site pages are stored in this cache.
 const prefix = 'english64-shell-';
-const version = prefix + 'bf4fe7fd125ac61b';
+const version = prefix + '823bb6278ca53d8b';
 const files = ['./','index.html','app.js','style.css','worker.js','engine.js','bounded.js','music.js','follow.js','vocabulary.js',
   'levels.js','filter.js','model.json','capture.js','translate.js','example.wav',
   'credits.txt','../public/fonts/geist-latin-wght-normal.woff2',

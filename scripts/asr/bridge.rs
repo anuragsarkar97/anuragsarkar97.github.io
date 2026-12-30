@@ -37,7 +37,7 @@ pub extern "C" fn vocabulary(len: usize, bonus: f32) -> *mut u8 {
 
 fn terms(bytes: &[u8]) -> Vec<&str> {
     std::str::from_utf8(bytes).unwrap_or("").lines()
-        .map(str::trim).filter(|s| !s.is_empty() && s.len() <= 96).take(128).collect()
+        .map(str::trim).filter(|s| !s.is_empty() && s.len() <= 96).take(256).collect()
 }
 
 const SIZES: [usize; 5] = [36115239, 2204103, 4096, 1332096, 21057164];

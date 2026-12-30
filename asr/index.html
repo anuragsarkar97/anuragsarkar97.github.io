@@ -46,11 +46,17 @@
             <select id="profile" aria-describedby="examples">
               <option value="">Off</option>
               <option value="engineering">Engineering</option>
+              <option value="systems">Distributed systems</option>
+              <option value="companies">Company names</option>
               <option value="workplace">Workplace</option>
               <option value="custom">My terms only</option>
             </select>
           </div>
           <small id="examples">Choose a vocabulary to help with names and technical terms.</small>
+          <div id="companyOption" hidden>
+            <label class="quiet"><input type="checkbox" id="includeCompanies" aria-describedby="companyHelp">Include company names</label>
+            <small id="companyHelp">Also listen for names such as NVIDIA, Databricks, Flipkart and Razorpay.</small>
+          </div>
           <div id="aiOptions" hidden>
             <label class="quiet"><input type="checkbox" id="shorten" aria-describedby="aiHelp">Use AI short forms</label>
             <small id="aiHelp">Write “large language model” as LLM and “multilayer perceptron” as MLP.</small>

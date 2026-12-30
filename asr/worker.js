@@ -13,7 +13,7 @@ const cacheName = 'english64-assets-v1';
 const binaries = {
   'rap.delta':'0b0821e3efac9da562fda56e47be3ce95675a3a2287530bc1cc16aff56b8c507',
   'separator.bin':'f20a8d3d3f66e472e3a54430204b4b3d229b77cf721a073b79cb20dcc3403022',
-  'english64.wasm': '8293c0c8a4538045aa32d4c8a487a9b5412248e89dfd10045d8952c43a747412',
+  'english64.wasm': '6e6f64e22c52d3d0e888e6ab9a58af0ab1679e8c7bc134fd34d3f1cb99786f66',
   'suppress.f32': '4e89b6eca00853f899032810088a362232694e73e41d4801467e32bb5707029f'
 };
 
