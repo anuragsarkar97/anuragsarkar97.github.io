@@ -1,5 +1,5 @@
 const utf8 = new TextDecoder();
-export async function createRecognizer(read, progress = () => {}) {
+export async function createRecognizer(read, progress = () => {}, patch = null) {
   const files = JSON.parse(utf8.decode(await read('model.json')));
   const total = files.reduce((sum, f) => sum + f.bytes, 0);
   const { instance } = await WebAssembly.instantiate(await read('english64.wasm'));
@@ -18,6 +18,19 @@ export async function createRecognizer(read, progress = () => {}) {
       if (offset + bytes.length > file.size) throw Error('Invalid model size.');
       new Uint8Array(e.memory.buffer, p + offset, bytes.length).set(bytes);
       offset += bytes.length;
+    }
+    if(id===0 && patch){
+      const bytes=new Uint8Array(e.memory.buffer,p,file.size);
+      const deltas=new Blob([patch]).stream().pipeThrough(new DecompressionStream('gzip'));
+      let j=0;
+      for await(const block of deltas){
+        if(j+block.length>bytes.length)throw Error('Wrong adapter length');
+        for(const delta of block)bytes[j++]^=delta;
+      }
+      if(j!==bytes.length)throw Error('Incomplete adapter');
+      const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
+      const actual=Array.from(digest,b=>b.toString(16).padStart(2,'0')).join('');
+      if(actual!=='e790d9b8885b96e3e6cccca1e8e60eabbbc34071666d0a0e88c0f4d17c448850')throw Error('Encoder verification failed');
     }
     if (offset !== file.size || !e.accept_asset()) throw Error('Could not load model.');
     complete += data.byteLength;

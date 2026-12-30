@@ -1,3 +1,5 @@
+import {follower} from './follow.js';
+let follow;
 import { setSource } from './translate.js';
 const $ = id => document.getElementById(id);
 const audio = document.querySelector('audio');
@@ -26,24 +28,30 @@ function loadModel() {
   warm = ready = false;
   controls(false);
   $('reload').hidden = true;
+  $('encoder').disabled=true;
   $('error').hidden = true;
-  $('note').textContent = 'Loading English64 · 46 MB';
+  $('note').textContent = 'Loading English64 · 49 MB';
   worker = new Worker(new URL('./worker.js', import.meta.url), {type:'module'});
   worker.onmessage = receive;
   worker.onerror = () => failed('Decoder unavailable. Try a recent version of Chrome or Edge.');
-  worker.postMessage({type:'init'});
+  worker.postMessage({type:'init',rap:$('encoder').checked});
 }
 function failed(message) {
   if (!$('pick').hidden && !warm) {
     worker?.terminate();
     $('note').textContent = 'Model unavailable';
     $('reload').hidden = false;
+    $('encoder').disabled=false;
     $('error').textContent = message + ' Check your connection and retry.';
     $('error').hidden = false;
   } else reset(message);
 }
 function display(text, final = false) {
   $('text').textContent = text;
+  if(follow && text && !$('recording').hidden){
+    const matched=follow(text);
+    if(matched)$('match').textContent=matched;
+  }
   $('result').hidden = !text;
   if (!$('recording').hidden) $('text').scrollTop = $('text').scrollHeight;
   setSource(text, final);
@@ -69,11 +77,11 @@ async function startMeter(stream, id) {
     const source = context.createMediaStreamSource(stream);
     source.connect(analyser);
     capture = new AudioWorkletNode(context, 'english64-input', {
-      channelCount:1, channelCountMode:'explicit', outputChannelCount:[1],
-      processorOptions:{chunk:mode() === 2 ? 8000 : 2560}
+      channelCount:$('music').checked?2:1, channelCountMode:'explicit', outputChannelCount:[1],
+      processorOptions:{stereo:$('music').checked,chunk:mode() === 2 ? 8000 : 2560}
     });
-    capture.port.onmessage = ({data:pcm}) => {
-      if (id === generation && recorder) worker.postMessage({type:'frame',pcm}, [pcm.buffer]);
+    capture.port.onmessage = ({data:{pcm,right}}) => {
+      if (id === generation && recorder) worker.postMessage({type:'frame',pcm,right}, right ? [pcm.buffer,right.buffer] : [pcm.buffer]);
     };
     source.connect(capture);
     capture.connect(context.destination);
@@ -140,6 +148,7 @@ function reset(error) {
   audio.removeAttribute('src');
   audio.load();
   show('pick');
+  $('options').open=false;
   $('choose').focus();
   if (!worker) loadModel();
   if (error) {
@@ -156,12 +165,13 @@ function progress(message, percent) {
 function receive({data}) {
   if (data.type === 'error') return failed(data.message);
   if (data.type === 'load') {
-    $('note').textContent = 'Loading English64 · ' + data.percent + '% of 46 MB';
+    $('note').textContent = 'Loading English64 · ' + data.percent + '% of 49 MB';
     return;
   }
   if (data.type === 'ready') {
     warm = ready = true;
     controls(true);
+    $('encoder').disabled=false;
     $('note').textContent = data.saved ? 'Model cached on this device' : 'Ready · temporary storage';
     if (data.saved) shell.then(ok => {
       if (ok && warm) $('note').textContent = 'Model cached · ready offline';
@@ -170,8 +180,10 @@ function receive({data}) {
   }
   if (data.type === 'caption') {
     if (!$('recording').hidden) display(data.text);
+    else if(finalizing && data.text) display(data.text);
     return;
   }
+  if (data.type === 'isolate') return progress('Separating vocals');
   if (data.type === 'filter') return progress('Reducing background noise');
   if (data.type === 'decode') {
     progress('Transcribing', data.percent);
@@ -190,6 +202,16 @@ function receive({data}) {
     $('reduce').checked ? 'Retry without noise reduction' : 'Retry with noise reduction';
   if (!text && $('quiet').checked) progress('No speech detected. Try moving closer to the microphone in a quieter room.');
   if (text && $('quiet').checked) $('status').textContent += $('reduce').checked ? ' · Whisper mode with noise reduction' : ' · Whisper mode';
+  if (finalizing && $('text').textContent && $('text').textContent!==text) {
+    $('previous').hidden=false;
+    $('earlier').textContent=$('text').textContent;
+    $('previous').querySelector('summary').textContent='Live captions before the final pass';
+    if (!text) {
+      progress('Kept the live captions because the final pass was empty.');
+      display($('earlier').textContent,true);
+      return;
+    }
+  }
   display(text, true);
 }
 let finalizing = false;
@@ -215,18 +237,26 @@ async function transcribe(blob, name, keep = false) {
     audio.src = URL.createObjectURL(blob);
     const decoded = await new OfflineAudioContext(1, 1, 16000).decodeAudioData(await blob.arrayBuffer());
     if (id !== generation) return;
-    const pcm = new Float32Array(decoded.length);
-    for (let c = 0; c < decoded.numberOfChannels; c++) {
-      const samples = decoded.getChannelData(c);
-      for (let i = 0; i < pcm.length; i++) pcm[i] += samples[i] / decoded.numberOfChannels;
+    const music=$('music').checked;
+    const pcm=new Float32Array(decoded.length);
+    let right=null;
+    if(music){
+      pcm.set(decoded.getChannelData(0));
+      if(decoded.numberOfChannels>1)right=new Float32Array(decoded.getChannelData(1));
+    }else{
+      for(let c=0;c<decoded.numberOfChannels;c++){
+        const channel=decoded.getChannelData(c);
+        for(let i=0;i<pcm.length;i++)pcm[i]+=channel[i]/decoded.numberOfChannels;
+      }
     }
-    worker.postMessage({type:'file',pcm,mode:mode()},[pcm.buffer]);
+    worker.postMessage({type:'file',pcm,right,music,mode:mode()},right?[pcm.buffer,right.buffer]:[pcm.buffer]);
   } catch (e) {
     if (id === generation) reset(e.name === 'EncodingError' ? 'Could not decode this file. Try a WAV or MP3 recording.' : e.message);
   }
 }
 $('retry').onclick = () => {
   if ($('text').textContent) {
+    $('previous').querySelector('summary').textContent='Previous transcript';
     $('earlier').textContent = $('text').textContent;
     $('previous').hidden = false;
     $('previous').open = false;
@@ -258,6 +288,10 @@ $('record').onclick = () => listen(false);
 $('tab').onclick = () => listen(true);
 async function listen(tab) {
   const id = ++generation;
+  const guide=$('reference').value.trim();
+  follow=guide ? follower(guide) : null;
+  $('guide').hidden=!follow;
+  $('match').textContent='Waiting for a matching phrase…';
   show('recording');
   $('micStatus').textContent = tab ? 'Select a browser tab and enable tab audio' : 'Allow microphone access to start';
   document.querySelector('label[for="signal"]').textContent = tab ? 'Tab level' : 'Mic level';
@@ -269,7 +303,7 @@ async function listen(tab) {
     // Request capture directly within the user gesture. Never record video.
     const requested = tab
       ? navigator.mediaDevices.getDisplayMedia({video:{displaySurface:'browser'},audio:true,systemAudio:'exclude',selfBrowserSurface:'exclude'})
-      : navigator.mediaDevices.getUserMedia({audio:true});
+      : navigator.mediaDevices.getUserMedia({audio:$('music').checked ? {channelCount:{ideal:2},noiseSuppression:false,echoCancellation:false,autoGainControl:false} : true});
     try {
       meterContext = new AudioContext({sampleRate:16000});
       meterContext.resume().catch(() => {});
@@ -287,7 +321,7 @@ async function listen(tab) {
     };
     const input = new MediaStream(stream.getAudioTracks());
     ready = false;
-    worker.postMessage({type:'start',mode:mode()});
+    worker.postMessage({type:'start',mode:mode(),music:$('music').checked,phrases:$('phrases').checked});
     const parts = [];
     const mic = recorder = new MediaRecorder(input);
     mic.ondataavailable = e => parts.push(e.data);
@@ -345,3 +379,5 @@ exportControls('copy','save','text','transcript.txt');
 exportControls('copyTarget','saveTarget','translated','translation.txt');
 $('reload').onclick = loadModel;
 loadModel();
+
+$('encoder').onchange = () => { $('error').hidden=true;loadModel(); };

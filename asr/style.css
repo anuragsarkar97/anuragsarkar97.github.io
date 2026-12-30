@@ -103,3 +103,18 @@ main{margin:44px 0}
  #drop p{margin-bottom:16px}
  #drop .wave{height:44px;margin-bottom:14px}
 }
+
+.quiet+.quiet{margin-left:14px}
+#lyrics,#options{max-width:580px;margin:12px auto 0;text-align:left}
+#lyrics summary,#options summary{font-size:14px;color:var(--accent);cursor:pointer;text-align:center;padding:12px 0;font-weight:550}
+#lyrics label,#lyrics small,#guide small{color:var(--muted);font-size:14px}
+#reference{display:block;width:100%;resize:vertical;border:1px solid var(--muted);border-radius:8px;font:inherit;color:var(--ink);padding:12px;margin:8px 0}
+#reference:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+#guide #match{font-size:20px;color:var(--accent);margin:4px auto 12px;overflow-wrap:anywhere}
+@media(max-width:410px){.quiet+.quiet{margin-left:6px}.quiet{font-size:14px}}
+
+#options small{display:block;color:var(--muted);font-size:14px}
+#options .quiet{display:flex;margin:0}
+#options{margin-top:5px}
+#lyrics{margin-top:0}
+#options[open]{padding-bottom:14px}

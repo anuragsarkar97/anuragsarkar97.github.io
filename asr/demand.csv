@@ -1,0 +1,17 @@
+scene,split,url,member,local,sha256
+OMEETING,train,https://zenodo.org/records/1227121/files/OMEETING_16k.zip?download=1,OMEETING/ch08.wav,OMEETING0.wav,e4166aae182d1694bd521b784bc01b8ad3c91ffe5be50578b23e125e900ab9ab
+OMEETING,train,https://zenodo.org/records/1227121/files/OMEETING_16k.zip?download=1,OMEETING/ch07.wav,OMEETING1.wav,24f106ac1fb1ac3299f56f26853c1e4ecc2276d2909680523cadf1f11abcce8e
+DLIVING,train,https://zenodo.org/records/1227121/files/DLIVING_16k.zip?download=1,DLIVING/ch03.wav,DLIVING0.wav,dd64c763412661edbbcd5acd42bc606a2f93c31c69bb006027edf8c46d760abf
+DLIVING,train,https://zenodo.org/records/1227121/files/DLIVING_16k.zip?download=1,DLIVING/ch10.wav,DLIVING1.wav,73ba836b4418860bbb3f8c3a31adc9cba07e6272dee1dbdb0f92026bac69543c
+NRIVER,train,https://zenodo.org/records/1227121/files/NRIVER_16k.zip?download=1,NRIVER/ch01.wav,NRIVER0.wav,5ebb169c264b60337b0d8366aee9ad93adab3689049f236108282a652f40bd6d
+NRIVER,train,https://zenodo.org/records/1227121/files/NRIVER_16k.zip?download=1,NRIVER/ch02.wav,NRIVER1.wav,78ee50e16da499391e5a9411f9cbc91d3b8df522ab8ba6579e928d3cbb2a746b
+NFIELD,train,https://zenodo.org/records/1227121/files/NFIELD_16k.zip?download=1,NFIELD/ch08.wav,NFIELD0.wav,9ddd44f4f5dfd15c7f21b748c296648a80f746fcd2b8b5250fbb05b62d69854a
+NFIELD,train,https://zenodo.org/records/1227121/files/NFIELD_16k.zip?download=1,NFIELD/ch07.wav,NFIELD1.wav,57801fd53e65121ffd14713dbe128c6fa4ef41ac7421da3dddbb258dc9dd458a
+SPSQUARE,train,https://zenodo.org/records/1227121/files/SPSQUARE_16k.zip?download=1,SPSQUARE/ch08.wav,SPSQUARE0.wav,8731e473bb1643aadde51e492c91e53657d7830d9bb6e5354cc06397d53d8106
+SPSQUARE,train,https://zenodo.org/records/1227121/files/SPSQUARE_16k.zip?download=1,SPSQUARE/ch07.wav,SPSQUARE1.wav,bea825979b0054795ea970b035bbcda95348d4d4a9502c9041d5f68db5268cd3
+TCAR,train,https://zenodo.org/records/1227121/files/TCAR_16k.zip?download=1,TCAR/ch08.wav,TCAR0.wav,14dfe2197060f0b8c7379c07bce7c71f69464618b47bb467fe8e90ae1fcf2bfe
+TCAR,train,https://zenodo.org/records/1227121/files/TCAR_16k.zip?download=1,TCAR/ch07.wav,TCAR1.wav,ad3a76f0415e0480a49767141d98392ff4d3638fe7ecb8021f72a736ce41190b
+STRAFFIC,test,https://zenodo.org/records/1227121/files/STRAFFIC_16k.zip?download=1,STRAFFIC/ch08.wav,STRAFFIC0.wav,0195251c671e968c2c388ba6af6a50b5cbeb8f71f31a1b4e01a6817e61a13826
+STRAFFIC,test,https://zenodo.org/records/1227121/files/STRAFFIC_16k.zip?download=1,STRAFFIC/ch07.wav,STRAFFIC1.wav,71b1ef9a2087b3723f4e435777d55fa1bacd529980a40986c896b13011bc8fdf
+TBUS,test,https://zenodo.org/records/1227121/files/TBUS_16k.zip?download=1,TBUS/ch08.wav,TBUS0.wav,dfddd122dc52ee05d5fb22fb5407423f5dee6d0f072af6d8c934a9cbd7e1ea3a
+TBUS,test,https://zenodo.org/records/1227121/files/TBUS_16k.zip?download=1,TBUS/ch07.wav,TBUS1.wav,fe62a0eb64da0a50aeb99ce28616ca784ce731fb36253c511e5f49f9269f043e

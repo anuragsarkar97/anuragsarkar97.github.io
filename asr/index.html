@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Live captions and translation · English64</title>
+  <title>Live music captions · English64</title>
   <link rel="canonical" href="https://anuragsarkar97.github.io/asr/">
   <meta name="description" content="Get live English captions and on-device translations from your microphone, a shared tab or a file with English64-MR.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23006c59'/%3E%3Cpath stroke='white' stroke-width='3' d='M6 12v8m5-13v18m5-14v10m5-16v22m5-15v8'/%3E%3C/svg%3E">
@@ -13,11 +13,11 @@
 <body>
   <header>
     <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 13v6m5-11v16m6-20v24m6-18v12m5-9v6"/></svg>English64</div>
-    <a href="https://github.com/anuragsarkar97/anuragsarkar97.github.io/tree/master/scripts/asr">Source code <span aria-hidden="true">↗</span></a>
+    <a href="https://github.com/anuragsarkar97/anuragsarkar97.github.io/tree/master/scripts/asr">Base runtime <span aria-hidden="true">↗</span></a>
   </header>
   <main id="transcriber">
-    <h1>Live captions</h1>
-    <p class="intro">Follow English speech as it happens. Audio and translations stay on your device.</p>
+    <h1>Live music captions</h1>
+    <p class="intro">See English lyrics and speech as you listen. Audio stays on this device.</p>
     <div class="settings">
       <div><label for="target">Translate English to</label>
         <select id="target"><option value="">Off · English only</option></select>
@@ -36,13 +36,26 @@
           <button id="tab" disabled hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 9h20M6 6.5h2"/></svg>Tab audio</button>
           <button disabled id="choose"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/></svg>Choose audio</button>
         </div>
+        <label class="quiet"><input type="checkbox" id="music" checked aria-describedby="help">Isolate vocals</label>
         <label class="quiet"><input type="checkbox" id="quiet" aria-describedby="help">Whisper mode</label>
         <label id="filterOption" class="quiet" hidden><input type="checkbox" id="reduce" aria-describedby="help">Reduce noise</label>
-        <small id="help">Boost quiet speech. For noisy rooms, try noise reduction.</small>
+        <small id="help">For songs, share a tab with stereo audio. For speech, turn vocal isolation off.</small>
+        <details id="options"><summary>Caption settings</summary>
+          <label class="quiet"><input type="checkbox" id="phrases" checked>Short phrases</label>
+          <small>Limit live revisions to nine seconds. Words near a break may be missed.</small>
+          <label class="quiet"><input type="checkbox" id="encoder" checked disabled>Experimental rap encoder</label>
+          <small>Trained with vocal isolation. Turn off to compare the standard encoder.</small>
+        </details>
+        <details id="lyrics"><summary>Follow along with your own text</summary>
+          <label for="reference">Paste English lyrics or a script, one line at a time.</label>
+          <textarea id="reference" rows="4" maxlength="50000" spellcheck="false"></textarea>
+          <small>Matching lines appear separately during live listening. They don’t change the transcript.</small>
+        </details>
       </div>
       <div id="recording" hidden>
         <h2 id="micStatus">Allow microphone access to start</h2>
         <p id="timer"></p>
+        <div id="guide" hidden><small>From your text</small><p id="match"></p></div>
         <div id="meter" hidden><label for="signal">Mic level</label> <meter id="signal" min="-85" max="0" value="-85"></meter></div>
         <div class="actions"><button id="stop" class="primary" hidden>Stop</button><button id="discard">Cancel</button></div>
       </div>
@@ -58,7 +71,7 @@
     <p id="error" role="alert" hidden></p>
     <div class="sampleRow">
       <button disabled id="sample"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 4 12 8-12 8Z"/></svg>Try sample <span>0:06</span></button>
-      <span id="note" role="status">Loading English64 · 46 MB</span>
+      <span id="note" role="status">Loading English64 · 49 MB</span>
       <button hidden id="reload">Retry download</button>
     </div>
     <section id="translation" hidden>
@@ -67,10 +80,10 @@
     </section>
     <section id="result" hidden>
       <div class="row"><h2>English</h2><div class="actions"><button id="copy">Copy</button><button id="save">Save .txt</button></div></div>
-      <p id="text" dir="auto"></p>
+      <p id="text" dir="auto" aria-live="polite"></p>
     </section>
     <noscript>This transcriber requires JavaScript and WebAssembly.</noscript>
   </main>
-  <footer><span>English64-MR · WebAssembly</span><a href="./credits.txt">Model &amp; credits</a></footer>
+  <footer><span>English64 Music · Noncommercial research</span><a href="./credits.txt">Model &amp; credits</a></footer>
 </body>
 </html>

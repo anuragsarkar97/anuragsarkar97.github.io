@@ -1,3 +1,7 @@
+English64 Music · Noncommercial research build
+Additional training on Creative Commons vocals and beats. See https://anuragsarkar97.github.io/asr/sources.csv for attribution and licenses.
+The separator and encoder learned from posted lyrics and Whisper Large V3 encoder features. See https://anuragsarkar97.github.io/asr/candidates.csv for this round of additional CC source credits. See https://anuragsarkar97.github.io/asr/fifth.csv for additional evaluation credits.
+
 English64-MR • English speech recognition in WebAssembly
 
 Adapted from Telegram TinyASR with English-only quantization, a gated encoder
@@ -32,3 +36,11 @@ https://whispear-demo.github.io/
 Additional wTIMIT evaluation inputs
 https://audiodemo.github.io/voice-conversion/
 No training or evaluation audio from these demos is bundled.
+
+Vocal isolation fine-tuned on mixtures of ccMixter audio, ESC-50 and DEMAND backgrounds.
+Karol J. Piczak, ESC-50 dataset, CC BY-NC 3.0, https://github.com/karolpiczak/ESC-50
+See https://anuragsarkar97.github.io/asr/ESC-LICENSE.txt for Freesound contributor details. The https://anuragsarkar97.github.io/asr/esc.csv file lists the source IDs.
+Joachim Thiemann, Nobutaka Ito and Emmanuel Vincent, DEMAND, https://doi.org/10.5281/zenodo.1227121
+The authors describe CC BY-SA 3.0 at https://creativecommons.org/licenses/by-sa/3.0/
+The Zenodo metadata indicates CC BY 4.0. See https://anuragsarkar97.github.io/asr/demand.csv for the channels used.
+We resampled, cropped and mixed the recordings locally. No environmental audio is bundled.

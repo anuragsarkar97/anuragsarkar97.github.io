@@ -1,20 +1,27 @@
-// The host AudioContext resamples the input to 16 kHz. Never send mic audio to the speakers.
+// Retain both stereo channels. AudioWorklet output stays silent.
 class Capture extends AudioWorkletProcessor {
   constructor({processorOptions}) {
     super();
-    this.buffer = new Float32Array(processorOptions.chunk);
-    this.offset = 0;
+    this.chunk=processorOptions.chunk;
+    this.stereo=processorOptions.stereo;
+    this.allocate();
+  }
+  allocate(){
+    this.left=new Float32Array(this.chunk);
+    this.right=this.stereo ? new Float32Array(this.chunk) : null;
+    this.offset=0;
   }
   process(inputs) {
-    const input = inputs[0]?.[0];
-    if (!input) return true;
-    for (const x of input) {
-      this.buffer[this.offset++] = x;
-      if (this.offset === this.buffer.length) {
-        const size = this.offset;
-        this.port.postMessage(this.buffer, [this.buffer.buffer]);
-        this.buffer = new Float32Array(size);
-        this.offset = 0;
+    const l=inputs[0]?.[0],r=inputs[0]?.[1]??l;
+    if (!l) return true;
+    for(let i=0;i<l.length;i++){
+      this.left[this.offset]=l[i];
+      if(this.right)this.right[this.offset]=r[i];
+      if(++this.offset===this.chunk){
+        const buffers=[this.left.buffer];
+        if(this.right)buffers.push(this.right.buffer);
+        this.port.postMessage({pcm:this.left,right:this.right},buffers);
+        this.allocate();
       }
     }
     return true;

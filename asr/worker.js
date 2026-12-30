@@ -1,3 +1,6 @@
+import {phraseStream} from './bounded.js';
+import {loadSeparator} from './music.js';
+let separator, separate;
 import { boost } from './levels.js';
 import { createRecognizer } from './engine.js';
 import { enhance } from './filter.js';
@@ -6,6 +9,8 @@ import { enhance } from './filter.js';
 let cache, saved = true, weights, run, live, previous, mode;
 const cacheName = 'english64-assets-v1';
 const binaries = {
+  'rap.delta':'0b0821e3efac9da562fda56e47be3ce95675a3a2287530bc1cc16aff56b8c507',
+  'separator.bin':'f20a8d3d3f66e472e3a54430204b4b3d229b77cf721a073b79cb20dcc3403022',
   'english64.wasm': '56f39fb949305f96d70a8a99b06f221cf9062fb23caeeadc46b60d988b544e98',
   'suppress.f32': '4e89b6eca00853f899032810088a362232694e73e41d4801467e32bb5707029f'
 };
@@ -56,14 +61,16 @@ async function read(name, progress, size, hash = binaries[name]) {
   return hash && navigator.locks ? navigator.locks.request(cacheName + hash, get) : get();
 }
 
-async function initialize() {
+async function initialize(rap) {
   try { cache = await caches.open(cacheName); } catch { saved = false; }
   let last = -1;
+  const patch=await read("rap.delta");
   run = await createRecognizer(read, fraction => {
     const percent = Math.floor(fraction * 100);
     if (percent !== last) postMessage({type:'load', percent:last = percent});
-  });
+  },rap ? patch : null);
   weights = new Float32Array((await read('suppress.f32')).buffer);
+  separator = loadSeparator(await read('separator.bin'));
   postMessage({type:'ready', saved});
 }
 
@@ -75,16 +82,18 @@ function prepare(pcm, setting) {
 
 self.onmessage = async ({data}) => {
   try {
-    if (data.type === 'init') return await initialize();
+    if (data.type === 'init') return await initialize(data.rap);
     if (data.type === 'start') {
       mode = data.mode;
       previous = '';
-      live = run.live(mode);
+      separate = data.music ? separator() : null;
+      live = data.phrases ? phraseStream(run,mode) : run.live(mode);
       return;
     }
     if (data.type === 'frame') {
       if (!live) return;
-      const text = live(prepare(data.pcm, mode), data.last);
+      const mono=separate ? separate(data.pcm,data.right||data.pcm,!!data.last) : data.pcm;
+      const text = live(prepare(mono, mode), data.last);
       if (text !== previous) postMessage({type:'caption', text:previous = text});
       if (data.last) live = null;
       return;
@@ -93,7 +102,19 @@ self.onmessage = async ({data}) => {
     live = null;
     const t = performance.now();
     if (data.mode === 2) postMessage({type:'filter'});
-    const pcm = prepare(data.pcm, data.mode);
+    let pcm=data.pcm;
+    if(data.music){
+      postMessage({type:'isolate'});
+      const s=separator(), output=new Float32Array(pcm.length);
+      let pos=0;
+      for(let i=0;i<pcm.length;i+=16000){
+        const l=pcm.subarray(i,i+16000), r=data.right?.subarray(i,i+16000)||l;
+        const y=s(l,r,i+16000>=pcm.length);
+        output.set(y,pos);pos+=y.length;
+      }
+      pcm=output;
+    }
+    pcm=prepare(pcm,data.mode);
     let count = 0;
     const result = run(pcm, (fraction, segments) => {
       postMessage({type:'decode', percent:Math.round(fraction * 100), added:segments.slice(count)});
